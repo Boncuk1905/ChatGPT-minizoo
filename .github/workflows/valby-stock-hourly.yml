@@ -40,6 +40,40 @@ jobs:
           persist-credentials: true
           ref: main
           fetch-depth: 0
+      - name: Kontroller halsbåndsparser uden netværksadgang
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ast
+          import re
+          from pathlib import Path
+          path = Path("raceopslag/collar_scanner.py")
+          source = path.read_text(encoding="utf-8")
+          tree = ast.parse(source, filename=str(path))
+          keep = []
+          for node in tree.body:
+              if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "RANGE_RX" for t in node.targets):
+                  keep.append(node)
+              if isinstance(node, ast.FunctionDef) and node.name == "parse_adjustment":
+                  keep.append(node)
+          assert len(keep) == 2, "Parser functions not found"
+          ns = {"re": re, "text": lambda s: re.sub(r"\s+", " ", str(s or "")).strip()}
+          exec(compile(ast.Module(body=keep, type_ignores=[]), str(path), "exec"), ns)
+          parser = ns["parse_adjustment"]
+          examples = [
+              ("Hunter Vario S 30-45 cm, B 1,5 cm", [30, 45]),
+              ("Hunter Rocky Petit 27 - 20-24 cm", [20, 24]),
+              ("Hilo M (30–43 cm, B 2,5 cm)", [30, 43]),
+              ("Hundehalsbånd str. 45 cm", None),
+              ("Bredde 25-35 cm", None),
+              ("EzyDog Neopren S 34-38 cm", [34, 38]),
+              ("Hunter Basic 24,0–28,5 cm", [24, 28.5]),
+          ]
+          for sample, expected in examples:
+              got = parser(sample)
+              assert got == expected, f"Unexpected parsing for {sample!r}: {got!r} != {expected!r}"
+          print(f"OK: {len(examples)} halsbåndsmønstre og Python-syntaks testet")
+          PY
       - name: Kontrollér dansk scanningstid
         id: opening_hours
         shell: bash
