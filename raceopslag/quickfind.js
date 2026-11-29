@@ -24,7 +24,7 @@ const views=[
 ];
 const buttons=new Map();
 views.forEach(([mode,icon,title,sub])=>{
- const button=make('button');button.type='button';button.dataset.mzView=mode;button.setAttribute('aria-pressed',String(mode==='race'));
+ const button=make('button','mz-quick-choice');button.type='button';button.dataset.mzView=mode;button.setAttribute('aria-pressed',String(mode==='race'));
  button.appendChild(make('span','mz-qf-icon',icon));
  button.appendChild(make('strong','',title));
  button.appendChild(make('small','',sub));
