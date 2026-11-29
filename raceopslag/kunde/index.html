@@ -507,18 +507,24 @@ function mzFitProductMatches(back,chest,neck){
  verified.sort(sort);sizeOnly.sort(sort);
  return {verified,sizeOnly};
 }
+function mzFitStockLabel(p){
+ if(p.stock!==null)return '<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>';
+ if(p.oldStock)return '<span class="mz-fit-old">Tidligere lagerregistreret i Valby – verificér aktuel status</span>';
+ const fresh=typeof mzStockSnapshot!=='undefined'&&mzStockSnapshot&&typeof mzStockTooOld==='function'&&!mzStockTooOld();
+ return fresh?'<span class="mz-fit-old">Ikke registreret med positivt Valby-lager ved scanningen</span>':'';
+}
 function mzFitCards(products,limit){
  const list=products.slice(0,limit);
  const html=list.map(p=>{
   const ranges=[mzFitRangeText('Bryst',p.chestRange),mzFitRangeText('Hals',p.neckRange)].filter(Boolean);
   const specifics=ranges.length?' · '+esc(ranges.join(' · ')):' · Bryst- og halsmål ikke oplyst';
-  const stockTag=p.stock!==null?'<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>':p.oldStock?'<span class="mz-fit-old">Tidligere lagerregistreret i Valby – verificér aktuel status</span>':'';
+  const stockTag=mzFitStockLabel(p);
   return '<a class="mz-fit-product" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span>Str. '+num(p.size)+' cm'+specifics+'</span>'+stockTag+'</a>';
  }).join('');
  const hidden=products.slice(limit);
  const overflow=hidden.length?'<details class="mz-fit-overflow"><summary>Vis yderligere '+hidden.length+' produkter</summary><div class="mz-fit-products">'+hidden.map(p=>{
    const ranges=[mzFitRangeText('Bryst',p.chestRange),mzFitRangeText('Hals',p.neckRange)].filter(Boolean);
-   const stockTag=p.stock!==null?'<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>':p.oldStock?'<span class="mz-fit-old">Tidligere Valby-registrering – kontrollér igen</span>':'';
+   const stockTag=mzFitStockLabel(p);
    return '<a class="mz-fit-product" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span>Str. '+num(p.size)+' cm'+(ranges.length?' · '+esc(ranges.join(' · ')):' · Mål mangler')+'</span>'+stockTag+'</a>';
   }).join('')+'</div></details>':'';
  return '<div class="mz-fit-products">'+html+'</div>'+overflow;
