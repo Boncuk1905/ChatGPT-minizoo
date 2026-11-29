@@ -300,6 +300,11 @@ h1{font-size:clamp(27px,5.7vw,39px);line-height:1.1;letter-spacing:-.025em;margi
 .mz-fit-old{font-size:11px;color:#9a6930}
 #mz-fit-state{display:block;font-size:11px;color:#647d83;margin-top:10px}
 
+
+.mz-fit-overflow{padding-top:8px;margin:6px 0}
+.mz-fit-overflow summary{cursor:pointer;color:#12716c;font-size:12px;font-weight:800;padding:8px 10px;background:#eef7f5;border-radius:8px}
+.mz-fit-overflow .mz-fit-products{margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -426,7 +431,7 @@ function mzFitValidate(data){
   if(u.protocol!=='https:'||!['www.minizoo.dk','minizoo.dk'].includes(u.hostname)||!u.pathname.startsWith('/p/'))continue;
   if(seen.has(u.href))continue;
   const chestRange=mzFitCheckRange(p.chestRange),neckRange=mzFitCheckRange(p.neckRange);
-  if(!chestRange&&!neckRange)continue;
+  // Selv varer uden bryst-/halsmål er relevante ved søgning på rygstørrelse.
   seen.add(u.href);result.push({title,url:u.href,size,chestRange,neckRange});
  }
  return result;
@@ -438,7 +443,7 @@ async function mzFitRefresh(){
   if(!resp.ok)throw Error('HTTP '+resp.status);
   const data=await resp.json();
   mzFitCatalog=mzFitValidate(data);
-  if(label)label.textContent=mzFitCatalog.length+' produkter med dokumenterede produktmål fra MiniZoo · senest hentet '+new Date(data.scannedAt).toLocaleDateString('da-DK');
+  if(label)label.textContent=mzFitCatalog.length+' jakker med kendt rygstørrelse · '+mzFitCatalog.filter(p=>p.chestRange||p.neckRange).length+' med dokumenterede hals-/brystmål · opdateret '+new Date(data.scannedAt).toLocaleDateString('da-DK');
   if(mzMeasureWasUsed)mzMeasureNow({preventDefault(){}});
  }catch(err){
   if(label)label.textContent='Produktmål fra øvrige varer er ikke hentet endnu – verificeret HUNTER Uppsala 2-i-1-tabel kan stadig bruges.';
@@ -470,29 +475,53 @@ function mzFitModels(back,chest,neck){
 }
 function mzFitProductMatches(back,chest,neck){
  const all=new Map(mzFitCatalog.map(p=>[p.url,p]));
- // Butiksversionens lagerudtræk kan allerede indeholde Dimensioner før modelkataloget hentes.
  const stockMode=typeof mzStockSnapshot!=='undefined'&&mzStockSnapshot&&Array.isArray(mzStockSnapshot.products);
  const knownStock=new Map();
  if(stockMode){
   for(const p of mzStockSnapshot.products){
    knownStock.set(p.url,p);
-   if(!all.has(p.url)&&(p.chestRange||p.neckRange)){
+   if(!all.has(p.url)){
     const chestRange=mzFitCheckRange(p.chestRange),neckRange=mzFitCheckRange(p.neckRange);
-    if(chestRange||neckRange)all.set(p.url,{title:p.title,url:p.url,size:p.size,chestRange,neckRange});
+    all.set(p.url,{title:p.title,url:p.url,size:p.size,chestRange,neckRange});
    }
   }
  }
  const freshStock=stockMode&&typeof mzStockTooOld==='function'&&!mzStockTooOld();
- const hits=[];
+ const verified=[],sizeOnly=[];
  for(const p of all.values()){
-  if(back!==null&&Math.abs(p.size-back)>2.6)continue; // Nominel ryglængde, ikke målt interval
-  if(chest!==null&&!mzFitWithin(p.chestRange,chest))continue;
-  if(neck!==null&&!mzFitWithin(p.neckRange,neck))continue;
+  if(back!==null&&Math.abs(p.size-back)>2.6)continue;
+  // Never claim a size-only product matches a chest/neck measurement
+  // if that particular measurement is unavailable in its specifications.
+  if(chest!==null&&p.chestRange&&!mzFitWithin(p.chestRange,chest))continue;
+  if(neck!==null&&p.neckRange&&!mzFitWithin(p.neckRange,neck))continue;
+  const allMeasuresVerified=(chest===null||mzFitWithin(p.chestRange,chest))
+    &&(neck===null||mzFitWithin(p.neckRange,neck));
+  if(!allMeasuresVerified&&back===null)continue; // Can't infer sizes from chest/neck without product data
   const stock=knownStock.get(p.url);
-  hits.push({...p,stock:freshStock&&stock?stock.stock:null,oldStock:!freshStock&&!!stock});
+  const match={...p,stock:freshStock&&stock?stock.stock:null,oldStock:!freshStock&&!!stock};
+  if((chest!==null||neck!==null)&&allMeasuresVerified)verified.push(match);
+  else if(back!==null&&(p.chestRange||p.neckRange)&&allMeasuresVerified)verified.push(match);
+  else sizeOnly.push(match);
  }
- hits.sort((a,b)=>(b.stock||0)-(a.stock||0)||Math.abs(a.size-(back??a.size))-Math.abs(b.size-(back??b.size))||a.size-b.size||a.title.localeCompare(b.title,'da-DK'));
- return hits;
+ const sort=(a,b)=>(b.stock||0)-(a.stock||0)||Math.abs(a.size-(back??a.size))-Math.abs(b.size-(back??b.size))||a.size-b.size||a.title.localeCompare(b.title,'da-DK');
+ verified.sort(sort);sizeOnly.sort(sort);
+ return {verified,sizeOnly};
+}
+function mzFitCards(products,limit){
+ const list=products.slice(0,limit);
+ const html=list.map(p=>{
+  const ranges=[mzFitRangeText('Bryst',p.chestRange),mzFitRangeText('Hals',p.neckRange)].filter(Boolean);
+  const specifics=ranges.length?' · '+esc(ranges.join(' · ')):' · Bryst- og halsmål ikke oplyst';
+  const stockTag=p.stock!==null?'<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>':p.oldStock?'<span class="mz-fit-old">Tidligere lagerregistreret i Valby – verificér aktuel status</span>':'';
+  return '<a class="mz-fit-product" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span>Str. '+num(p.size)+' cm'+specifics+'</span>'+stockTag+'</a>';
+ }).join('');
+ const hidden=products.slice(limit);
+ const overflow=hidden.length?'<details class="mz-fit-overflow"><summary>Vis yderligere '+hidden.length+' produkter</summary><div class="mz-fit-products">'+hidden.map(p=>{
+   const ranges=[mzFitRangeText('Bryst',p.chestRange),mzFitRangeText('Hals',p.neckRange)].filter(Boolean);
+   const stockTag=p.stock!==null?'<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>':p.oldStock?'<span class="mz-fit-old">Tidligere Valby-registrering – kontrollér igen</span>':'';
+   return '<a class="mz-fit-product" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span>Str. '+num(p.size)+' cm'+(ranges.length?' · '+esc(ranges.join(' · ')):' · Mål mangler')+'</span>'+stockTag+'</a>';
+  }).join('')+'</div></details>':'';
+ return '<div class="mz-fit-products">'+html+'</div>'+overflow;
 }
 function mzMeasureNow(e){
  e?.preventDefault?.();
@@ -515,21 +544,23 @@ function mzMeasureNow(e){
   }).join('');
   return '<tr><td><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.maker)+'</a><small>'+esc(m.name)+'</small></td><td>'+sizes+'</td></tr>';
  }).join('');
- const productHits=mzFitProductMatches(back,chest,neck),visible=productHits.slice(0,24);
- const productCards=visible.map(p=>{
-  const ranges=[mzFitRangeText('Bryst',p.chestRange),mzFitRangeText('Hals',p.neckRange)].filter(Boolean).join(' · ');
-  const stockTag=p.stock!==null?'<span class="mz-fit-stock">Valby: '+num(p.stock)+' stk. (seneste scan)</span>':p.oldStock?'<span class="mz-fit-old">Tidligere lagerregistrering – ikke aktuel</span>':'';
-  return '<a class="mz-fit-product" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span>Str. '+num(p.size)+' cm · '+esc(ranges)+'</span>'+stockTag+'</a>';
- }).join('');
+ const groups=mzFitProductMatches(back,chest,neck);
+ const hasProductResults=groups.verified.length+groups.sizeOnly.length>0;
+ const onlyBack=back!==null&&chest===null&&neck===null;
  const oneMeasurement=[back,chest,neck].filter(x=>x!==null).length===1;
  target.innerHTML='<div class="mz-fit-result-title">Mulige størrelser ved '+esc(inputs)+'</div>'
   +'<p class="mz-measure-warning">'+(oneMeasurement?'Der er kun ét mål – derfor er dette en foreløbig udvælgelse, ikke en bekræftet pasform. ':'')
-  +'Produkter uden oplysninger om de indtastede mål er udeladt. Hvis du har angivet rygmål, sammenholdes det med nominelle modelstørrelser eller producentens rygintervaller.</p>'
-  +(verifiedCount?'<table class="mz-measure-table"><thead><tr><th>Verificeret størrelsesguide</th><th>Mulige størrelser og dokumenterede mål</th></tr></thead><tbody>'+modelBody+'</tbody></table>':
-    '<p class="mz-measure-warning">Ingen af de registrerede producenttabeller kan bekræfte en størrelse ud fra de indtastede mål.</p>')
-  +'<div class="mz-fit-heading">MiniZoo-produkter med matchende specifikationer ('+productHits.length+')</div>'
-  +(visible.length?'<div class="mz-fit-products">'+productCards+'</div>':'<p class="mz-measure-warning">Ingen matchende produktspecifikationer indlæst endnu. Kataloget opdateres af MiniZoos automatiske scanning; se den verificerede HUNTER-tabel ovenfor.</p>')
-  +(productHits.length>visible.length?'<p class="mz-measure-warning">Viser de første '+visible.length+' – tilføj et ekstra mål for at indsnævre resultatet.</p>':'')
+  +(back!==null?'En opgivet rygstørrelse er typisk nominel og ikke nødvendigvis en målt, passende ryginterval. ':'')
+  +'Produkter med mål uden for dine indtastede intervaller er frasorteret.</p>'
+  +(verifiedCount?'<table class="mz-measure-table"><thead><tr><th>Producentguide</th><th>Mulige størrelser og dokumenterede mål</th></tr></thead><tbody>'+modelBody+'</tbody></table>':
+    '<p class="mz-measure-warning">Ingen af de registrerede producenttabeller kan bekræfte en størrelse ud fra de indtastede mål. Se de konkrete produkter nedenfor.</p>')
+  +'<div class="mz-fit-heading">'+(onlyBack?'Jakker i rygstørrelsen med oplyste hals-/brystmål':'Produkter med dokumenterede matchende mål')+' ('+groups.verified.length+')</div>'
+  +(groups.verified.length?mzFitCards(groups.verified,24):'<p class="mz-measure-warning">Ingen dokumenterede mål matcher denne søgning.</p>')
+  +(back!==null?'<div class="mz-fit-heading">Andre jakker i rygstørrelsen – pasform kan ikke bekræftes ('+groups.sizeOnly.length+')</div>'
+   +'<p class="mz-measure-warning">Disse produkter har den søgte nominelle rygstørrelse, men mangler mindst ét af de nødvendige bryst-/halsmål. De er <strong>ikke</strong> verificerede pasformsmatches.</p>'
+   +(groups.sizeOnly.length?mzFitCards(groups.sizeOnly,24):'<p class="mz-measure-warning">Ingen yderligere jakker fundet i denne størrelse.</p>'):
+   '<p class="mz-measure-warning">Andre jakker uden oplysninger om bryst/hals kan først findes efter nominel rygstørrelse. De kan ikke vurderes ud fra bryst/hals alene.</p>')
+  +(hasProductResults?'':'<p class="mz-measure-warning">Der er ingen varer, som kan vurderes ud fra de tilgængelige produktdata.</p>')
   +'<p class="mz-measure-warning"><strong>Kontrollér de øvrige mål før køb:</strong> især ryglængden, som ofte bestemmer dækkenstørrelsen. Hals- og brystintervaller er modelafhængige. Eventuel Valby-lagerstatus er fra seneste scanning, ikke en reservation.</p>';
 }
 document.getElementById('mz-measure-form').addEventListener('submit',mzMeasureNow);
