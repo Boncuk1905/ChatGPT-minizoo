@@ -1,0 +1,120 @@
+{
+  "schema": "mz-collar-fit-v1",
+  "scannedAt": "2026-11-29T20:00:00Z",
+  "complete": false,
+  "source": "Foreløbig verificerbar startliste fra offentlige MiniZoo-produktsider; fuld kategoriscanning afventer",
+  "stats": {
+    "documentedRange": 12,
+    "partial": true
+  },
+  "products": [
+    {
+      "title": "Hunter Vario Plus Halsbånd Mørkeblå S 30-45 cm",
+      "url": "https://www.minizoo.dk/p/hunter-vario-plus-halsbaand-moerkeblaa-s-30-45-cm---komfortabelt-og-justerbart-hundehalsbaand",
+      "neckRange": [
+        30,
+        45
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd grå/sort 60 cm – 55-60 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-graa-og-sort-60-cm---55-60-cm-indstilling",
+      "neckRange": [
+        55,
+        60
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd grå/sort 40 cm – 35-40 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-graa-og-sort-40-cm---35-40-cm-indstilling",
+      "neckRange": [
+        35,
+        40
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd grå/sort 50 cm – 45-50 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-graa-og-sort-50-cm---45-50-cm-indstilling",
+      "neckRange": [
+        45,
+        50
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd grå/sort 35 cm – 30-35 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-graa-og-sort-35-cm---30-35-cm-indstilling",
+      "neckRange": [
+        30,
+        35
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Vario Basic Halsbånd sort S 22-35 cm",
+      "url": "https://www.minizoo.dk/p/hunter-vario-basic-halsbaand-sort-s-22-35-cm---komfortabelt-nylonhalsbaand",
+      "neckRange": [
+        22,
+        35
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd grå/sort 65 cm – 60-65 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-graa-og-sort-65-cm---60-65-cm-indstilling",
+      "neckRange": [
+        60,
+        65
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter London Lime S 24-36 cm",
+      "url": "https://www.minizoo.dk/p/hunter-london-lime-s-24-36",
+      "neckRange": [
+        24,
+        36
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren Plus oliven/sort 55 cm – 50-55 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-plus-hundehalsbaand-olivensort-55-cm---50-55-cm-indstilling",
+      "neckRange": [
+        50,
+        55
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter List Reb Halsbånd L Beige 60-68 cm",
+      "url": "https://www.minizoo.dk/p/hunter-list-reb-halsbaand-l-beige---60-68-cm",
+      "neckRange": [
+        60,
+        68
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren hundehalsbånd brun 40 cm – 35-40 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-brun-40-cm---35-40-cm-indstilling",
+      "neckRange": [
+        35,
+        40
+      ],
+      "rangeSource": "dimensions"
+    },
+    {
+      "title": "Hunter Neopren rød 35 cm – 30-35 cm",
+      "url": "https://www.minizoo.dk/p/hunter-neopren-hundehalsbaand-roed-35-cm---30-35-cm-komfort-og-sikker-pasform",
+      "neckRange": [
+        30,
+        35
+      ],
+      "rangeSource": "title"
+    }
+  ]
+}
