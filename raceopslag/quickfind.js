@@ -111,8 +111,10 @@ const welcome=make('div','mz-qf-welcome');welcome.id='mz-qf-welcome';
 welcome.appendChild(make('p','','Skriv et racenavn ovenfor – eller se hele raceoversigten.'));
 const browse=make('button','mz-qf-browse','Gennemse racer');browse.type='button';
 welcome.appendChild(browse);results.insertBefore(welcome,h.nextSibling);
-let browsing=false;
+let browsing=false,browseKnown=false;
 const list=d.getElementById('cards'),counter=d.getElementById('count'),more=d.getElementById('more');
+const filterKnown=filter?.querySelector('button[data-filter="known"]');
+const filterAll=filter?.querySelector('button[data-filter="all"]');
 function annotateNoResults(){
  const empty=list?.querySelector('.empty');
  if(!empty||empty.dataset.qfEnhanced)return;
@@ -134,10 +136,25 @@ function syncList(){
  else if(more&&shouldShow&&!q&&more.textContent.includes('Vis alle'))more.hidden=false;
  if(shouldShow)annotateNoResults();
 }
-browse.addEventListener('click',()=>{browsing=true;syncList()});
-search.addEventListener('input',syncList);
-d.getElementById('clear')?.addEventListener('click',()=>{browsing=false;syncList()});
-filter?.addEventListener('click',()=>{if(!search.value.trim())browsing=true;syncList()});
+browse.addEventListener('click',()=>{
+ browsing=true;
+ // Ved almindelig gennemgang vises kun racer med brugbart rygmål.
+ // Alle andre racer kan fortsat findes ved at skrive navnet.
+ if(filterKnown){filterKnown.click();browseKnown=true}
+ syncList();
+});
+search.addEventListener('input',()=>{
+ if(search.value.trim()&&browseKnown){
+  browseKnown=false;filterAll?.click(); // Vis også racer uden mål ved navnesøgning
+ }
+ syncList();
+});
+d.getElementById('clear')?.addEventListener('click',()=>{browsing=false;browseKnown=false;syncList()});
+filter?.addEventListener('click',e=>{
+ if(e.target?.dataset?.filter&&e.target.dataset.filter!=='known')browseKnown=false;
+ if(!search.value.trim())browsing=true;
+ syncList();
+});
 // Sources and detailed guides remain accessible behind a single disclosure.
 if(brand){
  const method=d.getElementById('method');
