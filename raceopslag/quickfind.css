@@ -67,3 +67,9 @@ body[data-mz-view="race"] #mz-qf-stock-details {display:none!important}
  .mz-qf-title{font-size:16px}.mz-qf-race-header h2{font-size:15px}
  #mz-measure-tool.mz-qf-measures>.mz-measure-body{padding:11px}
 }
+
+/* compact hero */
+.hero{padding:18px 18px 25px}
+.hero h1{font-size:clamp(24px,5vw,36px);margin:10px 0 6px}
+.hero .lead{font-size:12px;line-height:1.45}
+.hero .date{font-size:10px;margin-top:8px}
