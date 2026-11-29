@@ -681,8 +681,6 @@ async function mzSyncCustomerData(){
  }
 }
 mzSyncCustomerData();
-})();
-
 
 /* Hundehalsbånd: konkrete justeringsintervaller, ikke racegennemsnit.
  * Den offentlige pasformsliste indeholder IKKE lagerantal. Kun butiksversionen
@@ -817,5 +815,6 @@ mzCollarEl('mz-collar-form').addEventListener('submit',e=>{e.preventDefault();mz
 mzCollarEl('mz-collar-refresh').addEventListener('click',mzCollarLoad);
 if(MZ_COLLAR_IS_STAFF)mzCollarEl('mz-collar-stock-only').addEventListener('change',mzCollarRender);
 mzCollarLoad();
+})();
 </script>
 </body></html>
