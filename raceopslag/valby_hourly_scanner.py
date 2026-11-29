@@ -17,6 +17,10 @@ from bs4 import BeautifulSoup
 BASE = "https://www.minizoo.dk"
 ROOT_PATH = "/Hunde/Hundetoej-til-alle-hunde-med-varme-daekkener-og-sko"
 ROOT_URL = BASE + ROOT_PATH
+# Hvalpetøj er en selvstændig kategori og kan indeholde andre størrelser/jakker.
+PUPPY_PATH = "/Hvalp---alt-til-hvalpe/Hundetoej-til-hvalpe---varme-daekkener-og-sko-til-trygge-gaature"
+ROOT_PATHS = (ROOT_PATH, PUPPY_PATH)
+ROOT_URLS = [BASE + path for path in ROOT_PATHS]
 HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "valby-product-catalog.json"
 OUTPUT = HERE / "valby-hourly-stock.json"
@@ -80,7 +84,7 @@ def is_product(url):
 
 def category_links(soup, base):
     products, pages = set(), set()
-    root = ROOT_PATH.lower()
+    roots = tuple(p.lower() for p in ROOT_PATHS)
     current = urlsplit(base)
     scope = soup.select_one("main") or soup.select_one("#main") or soup
     for anchor in scope.select("a[href]"):
@@ -91,20 +95,18 @@ def category_links(soup, base):
         low = p.path.lower()
         if is_product(u):
             products.add(u)
-        elif low == root and p.query.startswith("side="):
-            if u != base:
-                pages.add(u)
-        elif low.startswith(root + "/") and not low.endswith((".jpg", ".jpeg", ".png", ".webp", ".svg", ".pdf")):
-            if u != base:
-                pages.add(u)
-        elif low == current.path.lower() and p.query.startswith("side="):
+        elif (
+            (low in roots and p.query.startswith("side="))
+            or low == current.path.lower() and p.query.startswith("side=")
+            or any(low.startswith(root + "/") for root in roots)
+        ) and not low.endswith((".jpg", ".jpeg", ".png", ".webp", ".svg", ".pdf")):
             if u != base:
                 pages.add(u)
     return products, pages
 
 
 def discover(previous):
-    pending = [ROOT_URL]
+    pending = list(ROOT_URLS)
     seen, urls, errors = set(), set(), []
     while pending and len(seen) < MAX_LISTINGS:
         page = pending.pop(0)
@@ -325,13 +327,12 @@ def main():
         "changes": changes[:100],
         "discoveredAt": catalog.get("discoveredAt"),
     }
-    # Public model fit catalog, including products with zero Valby stock.
-    # No stock quantities are included in this file. Products without explicit
-    # product-specification measurements are not guessed or extrapolated.
+    # Public apparel catalog including ALL recognized jacket sizes, also zero-stock
+    # products and products without neck/chest dimensions. This file contains
+    # no inventory numbers. The UI clearly separates unverified size-only
+    # suggestions from documented product-specific chest/neck fitting.
     fit_records = []
     for row in checked.values():
-        if "neckRange" not in row and "chestRange" not in row:
-            continue
         fit = {k: row[k] for k in ("title", "url", "size", "neckRange", "chestRange") if k in row}
         fit_records.append(fit)
     fit_records.sort(key=lambda x: (x["size"], x["title"].lower()))
@@ -341,7 +342,12 @@ def main():
         "complete": snapshot["complete"],
         "source": "minizoo.dk public product specifications",
         "products": fit_records,
-        "stats": {"checked": len(checked), "withFitRange": len(fit_records)},
+        "stats": {
+            "checked": len(checked),
+            "withFitRange": sum(1 for x in fit_records if x.get("neckRange") or x.get("chestRange")),
+            "sizeOnly": sum(1 for x in fit_records if not (x.get("neckRange") or x.get("chestRange"))),
+            "withoutSize": skipped["withoutSize"],
+        },
     }
     save_json(FIT_OUTPUT, fit_catalog)
     save_json(OUTPUT, snapshot)
