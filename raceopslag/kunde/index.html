@@ -305,6 +305,32 @@ h1{font-size:clamp(27px,5.7vw,39px);line-height:1.1;letter-spacing:-.025em;margi
 .mz-fit-overflow summary{cursor:pointer;color:#12716c;font-size:12px;font-weight:800;padding:8px 10px;background:#eef7f5;border-radius:8px}
 .mz-fit-overflow .mz-fit-products{margin-top:8px}
 
+
+/* Halsbånd-mode – adskilt fra dækkener og racegennemsnit */
+.mz-mode-switch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 15px}
+.mz-mode-switch button{border:1px solid #afcfcb;background:white;color:#1c5e65;border-radius:10px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.mz-mode-switch button[aria-pressed="true"]{background:#087e79;color:#fff;border-color:#087e79}
+.mz-collar-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+.mz-collar-form label{font-size:12px;font-weight:800;color:#335f68;display:grid;gap:5px;flex:1 1 145px}
+.mz-collar-form input[type=number]{border:1px solid #bed8da;background:white;border-radius:9px;padding:11px;width:100%;font-size:16px}
+.mz-collar-form button,.mz-collar-refresh{border:0;border-radius:9px;background:#087e79;color:white;padding:11px 15px;font-size:12px;font-weight:800;cursor:pointer}
+.mz-collar-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:10px 0}
+.mz-collar-check{display:flex;align-items:center;gap:6px;color:#24545e;font-size:12px;font-weight:700}
+.mz-collar-check input{width:18px;height:18px;accent-color:#087e79}
+.mz-collar-help{font-size:12px;line-height:1.55;color:#587782;margin:4px 0 11px}
+.mz-collar-state{font-size:11px;color:#617d87;display:block;margin:8px 0}
+.mz-collar-header{font-size:15px;color:#194e5e;font-weight:850;margin:15px 0 8px}
+.mz-collar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:8px;margin:9px 0}
+.mz-collar-item{padding:10px 12px;border:1px solid #d5e7e4;background:white;border-radius:10px;display:grid;gap:5px;text-decoration:none;color:#516c76;font-size:12px}
+.mz-collar-item strong{font-size:13px;color:#0c625b;line-height:1.32}
+.mz-collar-item .mz-collar-range{font-weight:850;color:#25536b;font-size:12px}
+.mz-collar-item .mz-collar-ok{color:#08724f;font-weight:750;font-size:11px}
+.mz-collar-item .mz-collar-unknown{color:#6b7981;font-size:11px}
+.mz-collar-item .mz-collar-old{color:#90632b;font-size:11px}
+.mz-collar-alert{background:#fff5e5;border:1px solid #edc57b;border-radius:9px;padding:10px 12px;color:#815721;font-size:12px;line-height:1.48}
+.mz-collar-expand>summary{cursor:pointer;background:#ebf6f2;color:#17645d;border-radius:9px;font-weight:800;padding:11px 12px;font-size:12px;margin:8px 0}
+@media(max-width:620px){.mz-mode-switch button{flex:1 1 125px}.mz-collar-form button{flex:1 1 100%}}
+
 </style>
 </head>
 <body>
@@ -320,8 +346,13 @@ h1{font-size:clamp(27px,5.7vw,39px);line-height:1.1;letter-spacing:-.025em;margi
 <div class="mz-ban-note"><strong>Tilpasset danske regler:</strong> De 13 racer, der er forbudt efter hundeloven, er ikke med i denne størrelsesguide. Det gælder også krydsninger, hvori de indgår. Guiden er ikke en vurdering af, om en konkret hund er lovlig. <a href="https://www.foedevarestyrelsen.dk/dyr/om-dyr-og-kaeledyr-til-private/alt-om-kaeledyr/valg-af-kaeledyr/klar-til-hund/hvilken-race-skal-du-vaelge/forbudte-hunderacer" target="_blank" rel="noopener noreferrer">Se Fødevarestyrelsens liste</a>.</div>
 
 <details class="mz-measure-tool" id="mz-measure-tool">
-  <summary>📏 Kender du hundens mål? Find dækkenstørrelse</summary>
+  <summary>📏 Kender du hundens mål? Find jakker eller halsbånd</summary>
   <div class="mz-measure-body">
+    <div class="mz-mode-switch" role="group" aria-label="Vælg produkttype">
+      <button type="button" id="mz-mode-jacket" aria-pressed="true">🧥 Dækkener og jakker</button>
+      <button type="button" id="mz-mode-collar" aria-pressed="false">🐕 Halsbånd</button>
+    </div>
+    <div id="mz-panel-jacket">
     <p class="mz-measure-warning">Indtast <strong>ryg, bryst eller hals</strong> – ét mål er nok til at søge. Vi sammenligner med dokumenterede mål på de enkelte produkter. Flere mål giver en mere sikker udvælgelse, og ryglængden bør altid kontrolleres inden køb.</p>
     <form id="mz-measure-form">
       <div class="mz-measure-fields">
@@ -333,6 +364,21 @@ h1{font-size:clamp(27px,5.7vw,39px);line-height:1.1;letter-spacing:-.025em;margi
     </form>
     <div id="mz-measure-results" role="status" aria-live="polite"></div>
     <small id="mz-fit-state" aria-live="polite">Indlæser dokumenterede produktmål fra MiniZoo …</small>
+    </div>
+    <div id="mz-panel-collar" hidden>
+      <p class="mz-collar-help">Søg direkte på hundens <strong>halsomkreds</strong>. Vi viser alle halsbånd med dokumenterede justeringsintervaller, som indeholder målet – ikke en racebaseret gennemsnitsstørrelse.</p>
+      <form class="mz-collar-form" id="mz-collar-form">
+        <label>Hundens halsmål i cm <input id="mz-collar-neck" type="number" step="0.1" min="12" max="110" inputmode="decimal" placeholder="Fx 35" required></label>
+        <button type="submit">Find halsbånd</button>
+      </form>
+      <div class="mz-collar-tools">
+        
+        <button type="button" class="mz-collar-refresh" id="mz-collar-refresh">Opdater halsbåndslisten</button>
+      </div>
+      <small id="mz-collar-state" class="mz-collar-state">Indlæser halsbånd fra MiniZoo …</small>
+      <div id="mz-collar-results" aria-live="polite"></div>
+      <p class="mz-collar-help"><a href="https://www.minizoo.dk/Hunde/Hundehalsbaand-med-stil---Komfort-og-sikkerhed-til-din-hund" target="_blank" rel="noopener noreferrer">Se hele halsbåndskategorien hos MiniZoo</a>. Data opdateres af den automatiske scanner. Mål og lagerstatus er vejledende og skal kontrolleres før køb.</p>
+    </div>
   </div>
 </details>
 
@@ -636,5 +682,140 @@ async function mzSyncCustomerData(){
 }
 mzSyncCustomerData();
 })();
+
+
+/* Hundehalsbånd: konkrete justeringsintervaller, ikke racegennemsnit.
+ * Den offentlige pasformsliste indeholder IKKE lagerantal. Kun butiksversionen
+ * læser den særskilte Valby-lagerfil. */
+const MZ_COLLAR_FIT_URL='https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/collar-products.json';
+const MZ_COLLAR_STOCK_URL='https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/valby-collar-stock.json';
+const MZ_COLLAR_IS_STAFF=false;
+let mzCollarItems=null,mzCollarStock=null,mzCollarLastQuery=null,mzCollarBusy=false;
+const mzCollarEl=id=>document.getElementById(id);
+function mzCollarValid(input){
+ if(!input||input.schema!=='mz-collar-fit-v1'||!Array.isArray(input.products)||input.products.length>2000)throw Error('Ugyldige halsbåndsdata');
+ const result=[],urls=new Set();
+ for(const x of input.products){
+  if(!x||typeof x!=='object')continue;
+  const title=String(x.title||'').trim();
+  const range=x.neckRange;
+  const link=String(x.url||'');
+  if(!title||title.length>250||!Array.isArray(range)||range.length!==2)continue;
+  const [lo,hi]=range;
+  if(typeof lo!=='number'||typeof hi!=='number'||!Number.isFinite(lo)||!Number.isFinite(hi)||lo<12||hi>115||lo>=hi)continue;
+  let u;try{u=new URL(link)}catch{continue}
+  if(u.protocol!=='https:'||!['www.minizoo.dk','minizoo.dk'].includes(u.hostname)||!u.pathname.startsWith('/p/'))continue;
+  if(urls.has(u.href))continue;
+  urls.add(u.href);result.push({title,url:u.href,neckRange:[lo,hi],rangeSource:String(x.rangeSource||'').slice(0,30)});
+ }
+ return result;
+}
+function mzCollarStockValid(input){
+ if(!input||input.schema!=='mz-valby-collar-stock-v1'||!Array.isArray(input.products)||input.products.length>2000)throw Error('Ugyldige Valby-lagerdata');
+ const checked=new Date(input.scannedAt);
+ if(!Number.isFinite(checked.getTime())||checked.getTime()>Date.now()+3600000)throw Error('Ugyldig lagertid');
+ const map=new Map();
+ for(const x of input.products){
+  if(!x||typeof x!=='object')continue;
+  const stock=Number(x.stock);
+  let u;try{u=new URL(x.url)}catch{continue}
+  if(!Number.isFinite(stock)||stock<=0||stock>100000||u.protocol!=='https:'||!['www.minizoo.dk','minizoo.dk'].includes(u.hostname)||!u.pathname.startsWith('/p/'))continue;
+  map.set(u.href,stock);
+ }
+ return {map,scannedAt:input.scannedAt,complete:input.complete===true};
+}
+function mzCollarStockStale(){
+ return !mzCollarStock||Date.now()-new Date(mzCollarStock.scannedAt).getTime()>3*3600000||!mzCollarStock.complete;
+}
+function mzCollarStatus(){
+ const label=mzCollarEl('mz-collar-state');
+ if(!mzCollarItems){label.textContent='Halsbåndskataloget afventer sin første automatiske scanning.';return}
+ label.textContent=mzCollarItems.length+' halsbånd med dokumenteret justeringsinterval';
+ if(MZ_COLLAR_IS_STAFF&&mzCollarStock){
+  label.textContent+=' · Valby-kontrol '+new Date(mzCollarStock.scannedAt).toLocaleString('da-DK',{dateStyle:'short',timeStyle:'short'})+(mzCollarStockStale()?' (forældet eller delvis)':'');
+ }
+}
+async function mzCollarLoad(){
+ if(mzCollarBusy)return;
+ mzCollarBusy=true;const b=mzCollarEl('mz-collar-refresh');b.disabled=true;
+ try{
+  const response=await fetch(MZ_COLLAR_FIT_URL+'?v='+Date.now(),{cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const items=mzCollarValid(await response.json());
+  mzCollarItems=items;
+  if(MZ_COLLAR_IS_STAFF){
+   try{
+    const r=await fetch(MZ_COLLAR_STOCK_URL+'?v='+Date.now(),{cache:'no-store'});
+    mzCollarStock=r.ok?mzCollarStockValid(await r.json()):null;
+   }catch{mzCollarStock=null}
+  }
+  mzCollarStatus();
+  if(mzCollarLastQuery!==null)mzCollarRender();
+  else mzCollarEl('mz-collar-results').innerHTML='<div class="mz-collar-help">Indtast et halsmål, fx 35 cm, for at finde alle halsbånd med et justeringsinterval, der indeholder målet.</div>';
+ }catch(err){
+  if(!mzCollarItems)mzCollarEl('mz-collar-state').textContent='Halsbåndskataloget afventer første kategoriscanning. Det oprettes automatisk med næste vellykkede scanning i åbningstiden.';
+ }finally{mzCollarBusy=false;b.disabled=false}
+}
+function mzCollarCard(p){
+ const lo=p.neckRange[0],hi=p.neckRange[1];
+ let stock='';
+ if(MZ_COLLAR_IS_STAFF&&mzCollarStock){
+  const qty=mzCollarStock.map.get(p.url);
+  if(mzCollarStockStale()){
+   stock=qty?'<span class="mz-collar-old">Tidligere Valby-lager: '+num(qty)+' stk. – ikke bekræftet nu</span>':'<span class="mz-collar-unknown">Valby-lager ikke aktuelt verificeret</span>';
+  }else if(qty){
+   stock='<span class="mz-collar-ok">'+num(qty)+' stk. på Valby-lager ved seneste kontrol</span>';
+  }else stock='<span class="mz-collar-unknown">Ikke registreret med positivt Valby-lager</span>';
+ }
+ return '<a class="mz-collar-item" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(p.title)+'</strong><span class="mz-collar-range">Hals: '+num(lo)+'–'+num(hi)+' cm</span>'+stock+'</a>';
+}
+function mzCollarRender(){
+ const target=mzCollarEl('mz-collar-results');
+ const raw=mzCollarEl('mz-collar-neck').value.trim().replace(',','.');
+ if(!raw){target.textContent='Skriv hundens halsmål for at se matchende halsbånd.';return}
+ const cm=Number(raw);
+ if(!Number.isFinite(cm)||cm<12||cm>110){target.textContent='Halsmålet skal være mellem 12 og 110 cm.';return}
+ mzCollarLastQuery=cm;
+ if(!mzCollarItems){
+  target.innerHTML='<div class="mz-collar-help">Afventer den første automatiske scanning af MiniZoos halsbåndskategori. Produktlisten bliver tilgængelig her, når filen er oprettet.</div>';
+  return;
+ }
+ const candidates=mzCollarItems.filter(p=>p.neckRange[0]<=cm&&cm<=p.neckRange[1]);
+ const stockOnly=MZ_COLLAR_IS_STAFF&&!!mzCollarEl('mz-collar-stock-only')?.checked;
+ const fresh=MZ_COLLAR_IS_STAFF&&mzCollarStock&&!mzCollarStockStale();
+ const filtered=stockOnly?(fresh?candidates.filter(p=>mzCollarStock.map.has(p.url)):[]):candidates;
+ filtered.sort((a,b)=>{
+  const aq=mzCollarStock?.map.get(a.url)||0,bq=mzCollarStock?.map.get(b.url)||0;
+  if(MZ_COLLAR_IS_STAFF&&aq!==bq)return bq-aq;
+  const aMargin=Math.min(cm-a.neckRange[0],a.neckRange[1]-cm);
+  const bMargin=Math.min(cm-b.neckRange[0],b.neckRange[1]-cm);
+  return bMargin-aMargin||a.title.localeCompare(b.title,'da-DK');
+ });
+ const head='<h3 class="mz-collar-header">'+filtered.length+' halsbånd til halsmål '+num(cm)+' cm'+(stockOnly?' – positivt Valby-lager':'')+'</h3>';
+ const warning=stockOnly&&!fresh?'<div class="mz-collar-alert">Valby-lageret er ikke opdateret inden for tre timer, eller scanningen var delvis. Filteret skjules derfor midlertidigt for at undgå en forkert lagermelding.</div>':
+ (MZ_COLLAR_IS_STAFF&&mzCollarStockStale()?'<div class="mz-collar-alert">Valby-lagerstatus er ikke aktuel. Halsbåndene matcher stadig det registrerede mål, men kontrollér lageret på produktsiden.</div>':'');
+ const visible=filtered.slice(0,36),more=filtered.slice(36);
+ const cards=visible.length?'<div class="mz-collar-grid">'+visible.map(mzCollarCard).join('')+'</div>':'<p class="mz-collar-help">Ingen halsbånd med dokumenteret interval matcher denne søgning.'+(stockOnly?' Slå Valby-filteret fra for at se hele sortimentet.':'')+'</p>';
+ const extras=more.length?'<details class="mz-collar-expand"><summary>Vis yderligere '+more.length+' halsbånd</summary><div class="mz-collar-grid">'+more.map(mzCollarCard).join('')+'</div></details>':'';
+ target.innerHTML=head+warning+cards+extras
+  +'<p class="mz-collar-help">Kun halsbånd med et faktisk dokumenteret justeringsinterval indgår. En enkelt angivet størrelse som “45 cm” er ikke nødvendigvis et halsmål. Kontrollér komfort, spænding og sikkerhed ved prøvning.</p>';
+}
+function mzCollarMode(collar){
+ mzCollarEl('mz-panel-jacket').hidden=collar;
+ mzCollarEl('mz-panel-collar').hidden=!collar;
+ mzCollarEl('mz-mode-jacket').setAttribute('aria-pressed',String(!collar));
+ mzCollarEl('mz-mode-collar').setAttribute('aria-pressed',String(collar));
+ if(collar&&!mzCollarEl('mz-collar-neck').value){
+  const from=mzCollarEl('mz-measure-neck').value;
+  if(from)mzCollarEl('mz-collar-neck').value=from;
+ }
+ if(collar&&!mzCollarBusy&&!mzCollarItems)mzCollarLoad();
+}
+mzCollarEl('mz-mode-jacket').addEventListener('click',()=>mzCollarMode(false));
+mzCollarEl('mz-mode-collar').addEventListener('click',()=>mzCollarMode(true));
+mzCollarEl('mz-collar-form').addEventListener('submit',e=>{e.preventDefault();mzCollarRender()});
+mzCollarEl('mz-collar-refresh').addEventListener('click',mzCollarLoad);
+if(MZ_COLLAR_IS_STAFF)mzCollarEl('mz-collar-stock-only').addEventListener('change',mzCollarRender);
+mzCollarLoad();
 </script>
 </body></html>
