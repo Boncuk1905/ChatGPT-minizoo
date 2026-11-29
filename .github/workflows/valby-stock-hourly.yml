@@ -2,13 +2,17 @@ name: MiniZoo Valby - lager hver time
 
 on:
   schedule:
-    # Planlæg i UTC for at undgå mistede/skevt afviklede lokale cron-events.
-    # Dækker både dansk sommer- og vintertid; åbningstidskontrollen nedenfor
-    # afgør om selve scanningen må starte.
-    - cron: "17 8-17 * * 1-5"
-      timezone: "UTC"
-    - cron: "17 8-14 * * 0,6"
-      timezone: "UTC"
+    # Hovedscan hver time kl. xx:17 i dansk lokal tid (sommertid håndteres af GitHub).
+    - cron: "17 10-18 * * 1-5"
+      timezone: "Europe/Copenhagen"
+    - cron: "17 10-15 * * 0,6"
+      timezone: "Europe/Copenhagen"
+    # Reserveforsøg kl. xx:37, hvis hovedscanningen blev droppet.
+    # Ingen reserve efter sidste ønskede scan kl. 18:17 / 15:17.
+    - cron: "37 10-17 * * 1-5"
+      timezone: "Europe/Copenhagen"
+    - cron: "37 10-14 * * 0,6"
+      timezone: "Europe/Copenhagen"
   workflow_dispatch:
   push:
     branches: [main]
@@ -40,18 +44,42 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
+          import json
           import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
           now = datetime.now(ZoneInfo("Europe/Copenhagen"))
-          # Hverdage 10.00–18.59; weekend 10.00–15.59.
-          # Ekstrakørsler fra UTC/DST håndteres af denne lokale kontrol.
-          allowed = (10 <= now.hour <= 18) if now.weekday() < 5 else (10 <= now.hour <= 15)
+          is_weekday = now.weekday() < 5
+          closes = 18 if is_weekday else 15
+          # Sidste scan må starte indtil 29 minutter efter kl. 18/15.
+          within_hours = (10 <= now.hour <= closes) and (now.hour < closes or now.minute <= 29)
+          allowed = within_hours
+          reason = "Inden for scanningstiden"
+
+          # En backup- eller forsinket tidsstyret kørsel må ikke scanne
+          # igen, hvis en anden kørsel allerede har opdateret lageret.
+          if allowed and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+              file = Path("raceopslag/valby-hourly-stock.json")
+              try:
+                  data = json.loads(file.read_text(encoding="utf-8"))
+                  last = datetime.fromisoformat(data["scannedAt"].replace("Z", "+00:00"))
+                  age_seconds = (datetime.now(timezone.utc)-last).total_seconds()
+                  if 0 <= age_seconds < 30 * 60:
+                      allowed = False
+                      reason = f"Lagerstatus er allerede opdateret for {age_seconds/60:.0f} minutter siden"
+              except (OSError, KeyError, ValueError, TypeError):
+                  pass
+
+          if not within_hours:
+              reason = "Uden for Valbys ønskede tidsrum"
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("allowed=" + ("true" if allowed else "false") + "\n")
-          print(f"Dansk tid: {now:%A %d-%m-%Y kl. %H:%M}; tilladt scanning: {allowed}")
-          if not allowed:
-              print("Uden for ønsket tidsrum: Ingen scanning eller lagerændring.")
+          print(f"Dansk tid: {now:%A %d-%m-%Y kl. %H:%M}, scan: {allowed}. {reason}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"### Valby-lager: {'Scanner' if allowed else 'Ingen ny scanning'}\\n")
+              summary.write(f"Dansk tid {now:%d-%m-%Y %H:%M}: {reason}\\n")
           PY
       - name: Installer Python
         if: steps.opening_hours.outputs.allowed == 'true'
