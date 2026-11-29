@@ -315,6 +315,7 @@ h1{font-size:clamp(27px,5.7vw,39px);line-height:1.1;letter-spacing:-.025em;margi
 .mz-stock-changes .sold{color:#ae3d3d;font-weight:750}
 .mz-stock-changes .less{color:#89621e}
 .mz-stock-changes .more{color:#267b5b}
+.mz-stock-alert{padding:10px 12px;border:1px solid #e6bf77;border-radius:9px;background:#fff5e3;color:#7a541b;font-size:12px;line-height:1.55;margin:9px 0}.mz-stock-item-old{background:#f8f8f8;border-color:#ddd}.mz-stock-item-old .mz-stock-qty{color:#765d35}
 </style>
 </head>
 <body>
@@ -619,21 +620,22 @@ function mzStockRefresh(){
  const label=mzStockStatus('mz-stock-state');
  if(!mzStockSnapshot){label.textContent='Afventer første automatiske scanning';return}
  const p=mzStockSnapshot;
- label.textContent=p.products.length+' varer på Valby-lager · '+mzStockDate(p.scannedAt)+(p.mode==='hourly'||p.mode==='full'||p.mode==='refresh'?' · automatisk':' · manuelt')+(p.complete?'':' · Delvis scanning!')+(mzStockTooOld()?' · Forældet!':'');
+ label.textContent=p.products.length+(mzStockTooOld()?' tidligere registrerede Valby-varer':' varer på Valby-lager')+' · '+mzStockDate(p.scannedAt)+(p.mode==='hourly'||p.mode==='full'||p.mode==='refresh'?' · automatisk':' · manuelt')+(p.complete?'':' · Delvis scanning!')+(mzStockTooOld()?' · Forældet!':'');
 }
 function mzStockTooOld(){return !!mzStockSnapshot&&(Date.now()-new Date(mzStockSnapshot.scannedAt).getTime()>3*3600000)}
 function mzStockMatches(size){
- if(!mzStockSnapshot||mzStockTooOld()||!Number.isFinite(size))return[];
+ if(!mzStockSnapshot||!Number.isFinite(size))return[];
  return mzStockSnapshot.products.filter(x=>Math.abs(x.size-size)<0.02).sort((a,b)=>b.stock-a.stock||a.title.localeCompare(b.title,'da-DK'));
 }
 function mzStockItems(rows){
- return '<div class="mz-stock-list">'+rows.map(x=>'<a class="mz-stock-item" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><div><strong>'+esc(x.title)+'</strong><span class="mz-stock-qty">'+num(x.stock)+' stk. Valby · '+num(x.size)+' cm</span></div></a>').join('')+'</div>';
+ const stale=mzStockTooOld();
+ return '<div class="mz-stock-list">'+rows.map(x=>'<a class="mz-stock-item'+(stale?' mz-stock-item-old':'')+'" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><div><strong>'+esc(x.title)+'</strong><span class="mz-stock-qty">'+(stale?'Tidligere registreret: ':'')+num(x.stock)+' stk. Valby · '+num(x.size)+' cm</span></div></a>').join('')+'</div>';
 }
 function mzStockStamp(){
  if(!mzStockSnapshot)return '';
  const incomplete=!mzStockSnapshot.complete;
  const age=(Date.now()-new Date(mzStockSnapshot.scannedAt).getTime())/3600000;
- return '<p class="mz-stock-time">'+(incomplete?'OBS: Scanningen var delvis; der kan mangle produkter. ':'')+(age>3?'OBS: Lagerudtrækket er over 3 timer gammelt. ':'')+'Senest scannet '+esc(mzStockDate(mzStockSnapshot.scannedAt))+'. Lager ændrer sig ved salg – kontrollér varen inden du lover den til kunden.</p>';
+ return '<p class="mz-stock-time">'+(incomplete?'OBS: Scanningen var delvis; der kan mangle produkter. ':'')+(age>3?'OBS: Forældet lagerudtræk. Tallene nedenfor er tidligere registreringer, IKKE bekræftet aktuelt lager. ':'')+'Senest scannet '+esc(mzStockDate(mzStockSnapshot.scannedAt))+'. Lager ændrer sig ved salg – kontrollér varen inden du lover den til kunden.</p>';
 }
 
 function mzStockChanges(){
@@ -657,9 +659,9 @@ function mzStockManual(){
  const node=mzStockStatus('mz-stock-results');
  if(!val||!Number.isFinite(size)||size<15||size>100){node.textContent='Indtast en størrelse mellem 15 og 100 cm.';return}
  if(!mzStockSnapshot){node.innerHTML='<div class="mz-stock-empty">Ingen lagerdata endnu. Den automatiske scanning er endnu ikke gennemført, eller data kunne ikke hentes. Du kan også scanne manuelt.</div>';return}
- if(mzStockTooOld()){node.innerHTML='<div class="mz-stock-empty">Seneste lagerkontrol er over 3 timer gammel. Lagerantal skjules, indtil en nyere scanning er indlæst.</div>'+mzStockStamp();return}
+ const stale=mzStockTooOld();
  const hits=mzStockMatches(size);
- node.innerHTML='<strong>'+hits.length+' produkter i str. '+num(size)+' cm på Valby-lager ved scanningen</strong>'
+ node.innerHTML=(stale?'<div class="mz-stock-alert"><strong>Forældet lagerstatus!</strong> Viser kun tidligere registrerede varer. Åbn produktsiden for at kontrollere det aktuelle Valby-lager, før du vejleder kunden.</div>':'')+'<strong>'+hits.length+' produkter i str. '+num(size)+' cm '+(stale?'fundet ved tidligere scanning':'på Valby-lager ved scanningen')+'</strong>'
  +(hits.length?mzStockItems(hits):'<p class="mz-stock-empty">Ingen varer i denne størrelse med positivt lager i det seneste udtræk. Det er ikke en live lagerkontrol.</p>')
  +mzStockStamp();
 }
@@ -671,11 +673,11 @@ function mzStockBadge(v){
 }
 function mzStockForRace(v){
  if(!mzStockSnapshot)return '<section class="mz-stock-breed"><h3>Valby-lager</h3><div class="mz-stock-empty">Afventer automatisk lagerkontrol fra GitHub, eller brug den manuelle scanner ovenfor.</div></section>';
- if(mzStockTooOld())return '<section class="mz-stock-breed"><h3>Valby-lager</h3><div class="mz-stock-empty">Lagerudtrækket er mere end 24 timer gammelt. Antal varer er skjult, indtil en nyere scanning kommer.</div>'+mzStockStamp()+'</section>';
+ const stale=mzStockTooOld();
  if(v.back===null||!Number.isFinite(v.back))return '<section class="mz-stock-breed"><h3>Valby-lager</h3><p class="small">Ingen dokumenteret rygstørrelse til denne race. Mål hunden, og brug størrelsessøgningen ovenfor.</p>'+mzStockStamp()+'</section>';
  const size=round5(v.back),hits=mzStockMatches(size);
- return '<section class="mz-stock-breed"><h3>Valby – dækkener i str. '+num(size)+' cm</h3><p class="small">'+(hasSpecial(v)?'Specialpasform: Størrelsen er kun til at finde varer. Kontroller særlig gravhundepasform og mellemstørrelser. ':'')+'Forslaget er baseret på racens vejledende størrelse, ikke en måling af kundens hund.</p>'
- +(hits.length?'<strong>'+hits.length+' produkter med positivt lager ved scanningen</strong>'+mzStockItems(hits):'<p class="mz-stock-empty">Ingen registrerede varer i denne størrelse med positivt Valby-lager i seneste udtræk.</p>')
+ return '<section class="mz-stock-breed"><h3>Valby – dækkener i str. '+num(size)+' cm'+(stale?' (tidligere lager)':'')+'</h3>'+(stale?'<div class="mz-stock-alert">Forældet! Produkter og antal er fra seneste historiske scanning og er ikke bekræftet aktuelle.</div>':'')+'<p class="small">'+(hasSpecial(v)?'Specialpasform: Størrelsen er kun til at finde varer. Kontroller særlig gravhundepasform og mellemstørrelser. ':'')+'Forslaget er baseret på racens vejledende størrelse, ikke en måling af kundens hund.</p>'
+ +(hits.length?'<strong>'+hits.length+(stale?' tidligere registrerede produkter':' produkter med positivt lager ved scanningen')+'</strong>'+mzStockItems(hits):'<p class="mz-stock-empty">Ingen registrerede varer i denne størrelse med positivt Valby-lager i seneste udtræk.</p>')
  +mzStockStamp()+'</section>';
 }
 function mzStockAccept(raw){
