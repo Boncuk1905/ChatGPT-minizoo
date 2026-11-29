@@ -1006,7 +1006,7 @@ search.addEventListener('input',()=>{showAll=false;render()});clear.addEventList
 const MZ_COLLAR_FIT_URL='https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/collar-products.json';
 const MZ_COLLAR_STOCK_URL='https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/valby-collar-stock.json';
 const MZ_COLLAR_IS_STAFF=true;
-let mzCollarItems=null,mzCollarStock=null,mzCollarLastQuery=null,mzCollarBusy=false;
+let mzCollarItems=null,mzCollarStock=null,mzCollarLastQuery=null,mzCollarBusy=false,mzCollarCatalogIncomplete=true;
 const mzCollarEl=id=>document.getElementById(id);
 function mzCollarValid(input){
  if(!input||input.schema!=='mz-collar-fit-v1'||!Array.isArray(input.products)||input.products.length>2000)throw Error('Ugyldige halsbåndsdata');
@@ -1046,7 +1046,7 @@ function mzCollarStockStale(){
 function mzCollarStatus(){
  const label=mzCollarEl('mz-collar-state');
  if(!mzCollarItems){label.textContent='Halsbåndskataloget afventer sin første automatiske scanning.';return}
- label.textContent=mzCollarItems.length+' halsbånd med dokumenteret justeringsinterval';
+ label.textContent=mzCollarItems.length+' halsbånd med dokumenteret justeringsinterval'+(mzCollarCatalogIncomplete?' · FORELØBIG LISTE – fuld kategoriscanning afventer':'');
  if(MZ_COLLAR_IS_STAFF&&mzCollarStock){
   label.textContent+=' · Valby-kontrol '+new Date(mzCollarStock.scannedAt).toLocaleString('da-DK',{dateStyle:'short',timeStyle:'short'})+(mzCollarStockStale()?' (forældet eller delvis)':'');
  }
@@ -1057,8 +1057,10 @@ async function mzCollarLoad(){
  try{
   const response=await fetch(MZ_COLLAR_FIT_URL+'?v='+Date.now(),{cache:'no-store'});
   if(!response.ok)throw Error('HTTP '+response.status);
-  const items=mzCollarValid(await response.json());
+  const data=await response.json();
+  const items=mzCollarValid(data);
   mzCollarItems=items;
+  mzCollarCatalogIncomplete=data.complete!==true;
   if(MZ_COLLAR_IS_STAFF){
    try{
     const r=await fetch(MZ_COLLAR_STOCK_URL+'?v='+Date.now(),{cache:'no-store'});
@@ -1111,7 +1113,7 @@ function mzCollarRender(){
  const warning=stockOnly&&!fresh?'<div class="mz-collar-alert">Valby-lageret er ikke opdateret inden for tre timer, eller scanningen var delvis. Filteret skjules derfor midlertidigt for at undgå en forkert lagermelding.</div>':
  (MZ_COLLAR_IS_STAFF&&mzCollarStockStale()?'<div class="mz-collar-alert">Valby-lagerstatus er ikke aktuel. Halsbåndene matcher stadig det registrerede mål, men kontrollér lageret på produktsiden.</div>':'');
  const visible=filtered.slice(0,36),more=filtered.slice(36);
- const cards=visible.length?'<div class="mz-collar-grid">'+visible.map(mzCollarCard).join('')+'</div>':'<p class="mz-collar-help">Ingen halsbånd med dokumenteret interval matcher denne søgning.'+(stockOnly?' Slå Valby-filteret fra for at se hele sortimentet.':'')+'</p>';
+ const cards=visible.length?'<div class="mz-collar-grid">'+visible.map(mzCollarCard).join('')+'</div>':'<p class="mz-collar-help">Ingen halsbånd med dokumenteret interval matcher denne søgning i de tilgængelige data.'+(stockOnly?' Slå Valby-filteret fra for at se hele sortimentet.':'')+'</p>';
  const extras=more.length?'<details class="mz-collar-expand"><summary>Vis yderligere '+more.length+' halsbånd</summary><div class="mz-collar-grid">'+more.map(mzCollarCard).join('')+'</div></details>':'';
  target.innerHTML=head+warning+cards+extras
   +'<p class="mz-collar-help">Kun halsbånd med et faktisk dokumenteret justeringsinterval indgår. En enkelt angivet størrelse som “45 cm” er ikke nødvendigvis et halsmål. Kontrollér komfort, spænding og sikkerhed ved prøvning.</p>';
