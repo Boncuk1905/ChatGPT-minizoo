@@ -78,8 +78,8 @@ jobs:
               output.write("allowed=" + ("true" if allowed else "false") + "\n")
           print(f"Dansk tid: {now:%A %d-%m-%Y kl. %H:%M}, scan: {allowed}. {reason}")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"### Valby-lager: {'Scanner' if allowed else 'Ingen ny scanning'}\\n")
-              summary.write(f"Dansk tid {now:%d-%m-%Y %H:%M}: {reason}\\n")
+              summary.write(f"### Valby-lager: {'Scanner' if allowed else 'Ingen ny scanning'}\n")
+              summary.write(f"Dansk tid {now:%d-%m-%Y %H:%M}: {reason}\n")
           PY
       - name: Installer Python
         if: steps.opening_hours.outputs.allowed == 'true'
