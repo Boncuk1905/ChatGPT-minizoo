@@ -2,14 +2,19 @@ name: MiniZoo Valby - lager hver time
 
 on:
   schedule:
-    # Dansk lokaltid inkl. automatisk sommertid/vintertid.
-    # Hverdage: 10.17-18.17 (ingen scanning kl. 19 eller senere).
-    - cron: "17 10-18 * * 1-5"
-      timezone: "Europe/Copenhagen"
-    # Weekend: 10.17-15.17 (ingen scanning kl. 16 eller senere).
-    - cron: "17 10-15 * * 0,6"
-      timezone: "Europe/Copenhagen"
+    # Planlæg i UTC for at undgå mistede/skevt afviklede lokale cron-events.
+    # Dækker både dansk sommer- og vintertid; åbningstidskontrollen nedenfor
+    # afgør om selve scanningen må starte.
+    - cron: "17 8-17 * * 1-5"
+      timezone: "UTC"
+    - cron: "17 8-14 * * 0,6"
+      timezone: "UTC"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/valby-stock-hourly.yml'
+      - 'raceopslag/valby_hourly_scanner.py'
 
 permissions:
   contents: write
@@ -39,6 +44,8 @@ jobs:
           from zoneinfo import ZoneInfo
           import os
           now = datetime.now(ZoneInfo("Europe/Copenhagen"))
+          # Hverdage 10.00–18.59; weekend 10.00–15.59.
+          # Ekstrakørsler fra UTC/DST håndteres af denne lokale kontrol.
           allowed = (10 <= now.hour <= 18) if now.weekday() < 5 else (10 <= now.hour <= 15)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("allowed=" + ("true" if allowed else "false") + "\n")
