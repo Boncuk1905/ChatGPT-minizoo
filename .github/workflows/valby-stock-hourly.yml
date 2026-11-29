@@ -19,6 +19,7 @@ on:
     paths:
       - '.github/workflows/valby-stock-hourly.yml'
       - 'raceopslag/valby_hourly_scanner.py'
+      - 'raceopslag/collar_scanner.py'
 
 permissions:
   contents: write
@@ -92,6 +93,11 @@ jobs:
       - name: Scan MiniZoo Hundetøj og Valby-lager
         if: steps.opening_hours.outputs.allowed == 'true'
         run: python raceopslag/valby_hourly_scanner.py
+      - name: Scan Hundehalsbånd og Hvalpehalsbånd
+        id: collar_scan
+        if: steps.opening_hours.outputs.allowed == 'true'
+        continue-on-error: true
+        run: python raceopslag/collar_scanner.py
       - name: Kontrollér lagerfiler
         if: steps.opening_hours.outputs.allowed == 'true'
         shell: bash
@@ -108,6 +114,12 @@ jobs:
           python -m json.tool raceopslag/valby-hourly-stock.json >/dev/null
           python -m json.tool raceopslag/valby-product-catalog.json >/dev/null
           python -m json.tool raceopslag/valby-product-fit.json >/dev/null
+          if [ -s raceopslag/collar-products.json ] && [ -s raceopslag/valby-collar-stock.json ]; then
+            python -m json.tool raceopslag/collar-products.json >/dev/null
+            python -m json.tool raceopslag/valby-collar-stock.json >/dev/null
+          else
+            echo "::warning title=Halsbåndsdata mangler::Dækkenlager fortsætter, men halsbåndslisten skal scannes ved næste kørsel."
+          fi
 
       - name: Gem lagerudtræk
         if: steps.opening_hours.outputs.allowed == 'true'
@@ -121,6 +133,12 @@ jobs:
           echo "Lokal git-status før gemning:"
           git status --short
           git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json
+          if [ -s raceopslag/collar-products.json ] && [ -s raceopslag/valby-collar-stock.json ]; then
+            git add --force raceopslag/collar-products.json raceopslag/valby-collar-stock.json
+            if [ -s raceopslag/collar-url-catalog.json ]; then
+              git add --force raceopslag/collar-url-catalog.json
+            fi
+          fi
 
           if git diff --cached --quiet; then
             echo "Ingen lagerændringer at gemme."
@@ -155,5 +173,8 @@ jobs:
             raceopslag/valby-hourly-stock.json
             raceopslag/valby-product-catalog.json
             raceopslag/valby-product-fit.json
+            raceopslag/collar-products.json
+            raceopslag/valby-collar-stock.json
+            raceopslag/collar-url-catalog.json
           if-no-files-found: warn
           retention-days: 7
