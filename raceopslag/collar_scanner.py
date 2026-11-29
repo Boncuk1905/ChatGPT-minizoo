@@ -95,11 +95,13 @@ def discover(previous):
 
 def collar_title(title):
     t = title.lower()
-    if not re.search(r"halsbånd|halsbaand|halsband|collar", t):
+    if re.search(r"\bkattehalsbånd\b|\bkattehalsbaand\b|til katte\b|\bsele\b|mundkurv|kobbel|\bsnor\b|halsbåndsvedhæng|hundetegn", t):
         return False
-    if re.search(r"\bkattehalsbånd\b|\bkattehalsbaand\b|til katte\b|\bsele\b|mundkurv|kobbel", t):
-        return False
-    return True
+    if re.search(r"halsbånd|halsbaand|halsband|collar", t):
+        return True
+    # Some product names inside the collar categories mention only maker/model.
+    # An explicit adjustable neck-size range is enough to include those.
+    return parse_adjustment(title) is not None
 
 
 RANGE_RX = re.compile(
