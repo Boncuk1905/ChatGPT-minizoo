@@ -20,6 +20,7 @@ ROOT_URL = BASE + ROOT_PATH
 HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "valby-product-catalog.json"
 OUTPUT = HERE / "valby-hourly-stock.json"
+FIT_OUTPUT = HERE / "valby-product-fit.json"
 HEADERS = {
     "User-Agent": "MiniZoo-Raceopslag-Stock/1.1 (+https://www.minizoo.dk; public stock only)",
     "Accept": "text/html,application/xhtml+xml",
@@ -194,6 +195,22 @@ def parse_size(s):
     return amount if 15 <= amount <= 100 else None
 
 
+def parse_fit_range(dimensions, part):
+    """Read only explicitly named neck/chest cm ranges from product specifications."""
+    if not dimensions:
+        return None
+    pat = r"(?<!\w)" + re.escape(part) + r"(?:mål)?\s*[:.]?\s*(\d{1,3}(?:[.,]\d)?)\s*[-–—]\s*(\d{1,3}(?:[.,]\d)?)\s*cm\b"
+    m = re.search(pat, dimensions, flags=re.I)
+    if not m:
+        return None
+    low, high = (float(x.replace(",", ".")) for x in m.groups())
+    floor = 10 if part.lower() == "hals" else 20
+    cap = 130 if part.lower() == "hals" else 180
+    if floor <= low <= high <= cap:
+        return [int(low) if low.is_integer() else low, int(high) if high.is_integer() else high]
+    return None
+
+
 def product_check(url):
     try:
         soup = get_soup(url)
@@ -214,6 +231,13 @@ def product_check(url):
         if stock is None:
             return ("unknownStock", url, None)
         record = {"title": title[:200], "url": url, "size": size, "stock": stock}
+        dims = value_for(soup, ["Dimensioner"])
+        neck = parse_fit_range(dims, "Hals")
+        chest = parse_fit_range(dims, "Bryst")
+        if neck is not None:
+            record["neckRange"] = neck
+        if chest is not None:
+            record["chestRange"] = chest
         return ("ok", url, record)
     except Exception as exc:
         return ("failed", url, type(exc).__name__)
@@ -301,8 +325,27 @@ def main():
         "changes": changes[:100],
         "discoveredAt": catalog.get("discoveredAt"),
     }
+    # Public model fit catalog, including products with zero Valby stock.
+    # No stock quantities are included in this file. Products without explicit
+    # product-specification measurements are not guessed or extrapolated.
+    fit_records = []
+    for row in checked.values():
+        if "neckRange" not in row and "chestRange" not in row:
+            continue
+        fit = {k: row[k] for k in ("title", "url", "size", "neckRange", "chestRange") if k in row}
+        fit_records.append(fit)
+    fit_records.sort(key=lambda x: (x["size"], x["title"].lower()))
+    fit_catalog = {
+        "schema": "mz-product-fit-v1",
+        "scannedAt": snapshot["scannedAt"],
+        "complete": snapshot["complete"],
+        "source": "minizoo.dk public product specifications",
+        "products": fit_records,
+        "stats": {"checked": len(checked), "withFitRange": len(fit_records)},
+    }
+    save_json(FIT_OUTPUT, fit_catalog)
     save_json(OUTPUT, snapshot)
-    print(f"Valby scan: {summary}; changes={len(changes)}; complete={snapshot['complete']}")
+    print(f"Valby scan: {summary}; fit_ranges={len(fit_records)}; changes={len(changes)}; complete={snapshot['complete']}")
     if not snapshot["complete"]:
         print("Partial scan: missing/unverified stock is not presented as available.", file=sys.stderr)
 
