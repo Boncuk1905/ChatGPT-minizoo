@@ -138,6 +138,7 @@ def discover(previous):
         "listings": len(seen),
         "discoveryComplete": complete,
         "discoveryErrors": len(errors),
+        "roots": ROOT_URLS,
     }
     return result, complete
 
@@ -259,7 +260,7 @@ def save_json(file, value):
 def main():
     before = load_json(OUTPUT)
     catalog = load_json(CATALOG)
-    if not catalog.get("urls") or date_age(catalog.get("discoveredAt")) >= CATEGORIES_MAX_AGE:
+    if not catalog.get("urls") or catalog.get("roots") != ROOT_URLS or date_age(catalog.get("discoveredAt")) >= CATEGORIES_MAX_AGE:
         catalog, discovered_ok = discover(catalog)
         if discovered_ok or not CATALOG.exists():
             save_json(CATALOG, catalog)
