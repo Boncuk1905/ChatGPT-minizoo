@@ -1,0 +1,69 @@
+/* MiniZoo QuickFind 1.0 – shared styles for staff and customer */
+[hidden] {display:none!important}
+.mz-qf-start{margin:8px 0 16px}
+.mz-qf-title{font-size:17px;font-weight:850;letter-spacing:-.01em;color:#1b5261;margin:0 0 11px}
+.mz-qf-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.mz-qf-nav button{min-height:110px;text-align:left;background:#fff;color:#245762;border:1px solid #d5e5e5;border-radius:14px;padding:13px;display:flex;flex-direction:column;justify-content:center;gap:4px;box-shadow:0 2px 6px #15384910;cursor:pointer}
+.mz-qf-nav button[aria-pressed=true]{background:#e8f7f3;border:2px solid #07877c;color:#075c55;padding:12px;box-shadow:0 2px 9px #0e877d20}
+.mz-qf-nav .mz-qf-icon{font-size:23px;line-height:1.15}
+.mz-qf-nav strong{font-size:15px;line-height:1.25}
+.mz-qf-nav small{font-size:11px;color:#607b84;line-height:1.3}
+.mz-qf-nav button[aria-pressed=true] small{color:#2e6a62}
+#mz-race-search-ui{position:relative;top:auto;border-radius:13px;box-shadow:none;padding:12px}
+#mz-race-search-ui input{height:48px;font-size:17px}
+.mz-qf-label{display:block;color:#385f69;font-size:13px;font-weight:800;margin:2px 0 7px}
+.mz-qf-brief{color:#5a767c;font-size:12px;line-height:1.46;margin:10px 3px 14px}
+.mz-qf-extra{border:1px solid #d6e5e5;border-radius:12px;margin:9px 0;background:#fff}
+.mz-qf-extra>summary{cursor:pointer;color:#285d66;font-size:12px;font-weight:800;padding:11px 13px}
+.mz-qf-extra[open]>summary{border-bottom:1px solid #e3eded}
+.mz-qf-extra .filters{display:flex;flex-wrap:wrap;overflow-x:visible;padding:10px}
+.mz-qf-extra .filters button{font-size:11px;padding:8px 10px}
+.mz-qf-staff .mz-entry-actions{padding:10px 12px}
+.mz-qf-staff .mz-customer-share-hint,.mz-qf-staff .mz-local-hint{margin:0 12px 10px}
+.mz-qf-race-results{margin-top:13px}
+.mz-qf-race-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0}
+.mz-qf-race-header h2{color:#1b5662;font-size:17px;margin:0}
+.mz-qf-race-header button,.mz-qf-browse,.mz-qf-empty button{border:1px solid #087f75;border-radius:9px;padding:9px 12px;background:#087f75;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.mz-qf-race-notes .race-name-explainer{margin:0;padding:12px;font-size:12px}
+.mz-qf-welcome{border:1px solid #d6e9e3;border-radius:13px;background:#f8fcfb;padding:17px 15px;text-align:center;margin:10px 0}
+.mz-qf-welcome p{margin:0 0 10px;color:#5a7880;font-size:13px}
+.mz-qf-empty{background:#f8fcfb;border:1px solid #d6e7e5;border-radius:13px;padding:18px;text-align:center}
+.mz-qf-empty strong{display:block;color:#225866;font-size:16px;margin-bottom:7px}
+.mz-qf-empty p{color:#5f7c83;font-size:13px;margin:5px 0 12px}
+#mz-measure-tool.mz-qf-measures{margin:10px 0;border-radius:15px}
+#mz-measure-tool.mz-qf-measures>summary{display:none!important}
+#mz-measure-tool.mz-qf-measures>.mz-measure-body{padding:15px}
+#mz-measure-tool .mz-mode-switch{display:none!important}
+.mz-qf-mode-title{font-size:20px;line-height:1.25;color:#155864;margin:0 0 5px}
+.mz-qf-mode-intro{font-size:12px;line-height:1.46;color:#5e7b80;margin:0 0 14px}
+#mz-measure-tool .mz-measure-warning{font-size:12px;line-height:1.5}
+.mz-qf-stock-details{margin:12px 0;border:1px solid #d1e5df;border-radius:13px;background:#fff}
+.mz-qf-stock-details>summary{padding:14px;color:#1d6b61;font-size:13px;font-weight:800;cursor:pointer}
+.mz-qf-stock-details>.mz-stock-panel{border:0;border-top:1px solid #d1e5df;margin:0;border-radius:0 0 13px 13px}
+.mz-qf-stock-tools{border:1px solid #d6e7e5;border-radius:9px;margin:6px 0}
+.mz-qf-stock-tools>summary{padding:8px 10px;cursor:pointer;font-size:11px;font-weight:750;color:#28686b}
+.mz-qf-stock-extra{display:flex;gap:7px;flex-wrap:wrap;padding:6px 9px 11px}
+.mz-qf-stock-help{font-size:12px;color:#627a82;line-height:1.5}
+.mz-qf-references{margin:20px 0}
+.mz-qf-references .bottomnote{margin:12px 10px}
+body[data-mz-view="race"] #mz-measure-tool,
+body[data-mz-view="race"] #mz-qf-stock-details {display:none!important}
+body[data-mz-view="jacket"] #mz-race-search-ui,
+body[data-mz-view="collar"] #mz-race-search-ui,
+body[data-mz-view="jacket"] #mz-qf-race-brief,
+body[data-mz-view="collar"] #mz-qf-race-brief,
+body[data-mz-view="jacket"] #mz-qf-staff-tools,
+body[data-mz-view="collar"] #mz-qf-staff-tools,
+body[data-mz-view="jacket"] #mz-qf-race-results,
+body[data-mz-view="collar"] #mz-qf-race-results,
+body[data-mz-view="jacket"] #mz-qf-references,
+body[data-mz-view="collar"] #mz-qf-references {display:none!important}
+body[data-mz-view="collar"] #mz-qf-stock-details {display:none!important}
+body[data-mz-view="race"] #mz-qf-stock-details {display:none!important}
+@media(max-width:620px){
+ .mz-qf-nav{gap:7px}.mz-qf-nav button{min-height:95px;border-radius:12px;padding:10px 8px}
+ .mz-qf-nav button[aria-pressed=true]{padding:9px 7px}.mz-qf-nav .mz-qf-icon{font-size:21px}
+ .mz-qf-nav strong{font-size:12px}.mz-qf-nav small{font-size:10px}
+ .mz-qf-title{font-size:16px}.mz-qf-race-header h2{font-size:15px}
+ #mz-measure-tool.mz-qf-measures>.mz-measure-body{padding:11px}
+}
