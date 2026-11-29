@@ -69,8 +69,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Kontrollerer de to JSON-filer efter scanningen..."
-          for file in raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json; do
+          echo "Kontrollerer lager- og produktmålsfiler efter scanningen..."
+          for file in raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json; do
             if [ ! -s "$file" ]; then
               echo "::error title=Mangler lagerfil::$file blev ikke oprettet eller er tom"
               exit 1
@@ -79,6 +79,7 @@ jobs:
           done
           python -m json.tool raceopslag/valby-hourly-stock.json >/dev/null
           python -m json.tool raceopslag/valby-product-catalog.json >/dev/null
+          python -m json.tool raceopslag/valby-product-fit.json >/dev/null
 
       - name: Gem lagerudtræk
         if: steps.opening_hours.outputs.allowed == 'true'
@@ -91,7 +92,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "Lokal git-status før gemning:"
           git status --short
-          git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json
+          git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json
 
           if git diff --cached --quiet; then
             echo "Ingen lagerændringer at gemme."
@@ -125,5 +126,6 @@ jobs:
           path: |
             raceopslag/valby-hourly-stock.json
             raceopslag/valby-product-catalog.json
+            raceopslag/valby-product-fit.json
           if-no-files-found: warn
           retention-days: 7
