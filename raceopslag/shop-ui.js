@@ -70,7 +70,7 @@
    if(!fresh)box.checked=false;
   }
   const status=$(type==='jacket'?'mz-store-jacket-status':'mz-store-collar-status');
-  if(status)status.textContent=products.length+' produkter indlæst · priser fra seneste scanning '+stamp(data.scannedAt);
+  if(status){const priced=products.filter(p=>p.price!==null).length;status.textContent=products.length+' produkter · '+(priced?priced+' priser registreret':'Priser afventer næste produktscanning')+' · kontrolleret '+stamp(data.scannedAt);}
   document.body.dataset['shop'+(type==='jacket'?'Jacket':'Collar')]='ready';
   if(cache[type])render(type);
  }
