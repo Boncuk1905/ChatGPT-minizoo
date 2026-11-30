@@ -73,3 +73,21 @@ body[data-mz-view="race"] #mz-qf-stock-details {display:none!important}
 .hero h1{font-size:clamp(24px,5vw,36px);margin:10px 0 6px}
 .hero .lead{font-size:12px;line-height:1.45}
 .hero .date{font-size:10px;margin-top:8px}
+
+/* Lagerets seneste kontrol vises i toppen af butiksopslaget. */
+.mz-qf-stock-updated{
+ margin:13px 0 2px;padding:10px 12px;border:1px solid rgba(255,255,255,.25);
+ border-radius:11px;background:rgba(255,255,255,.09);color:#f5fbfb;
+ line-height:1.45;font-size:12px;
+}
+.mz-qf-stock-updated-title{font-size:12px;font-weight:800;margin-bottom:5px;color:#fff}
+.mz-qf-stock-updated-rows{display:flex;flex-wrap:wrap;column-gap:17px;row-gap:4px}
+.mz-qf-stock-updated-row{color:#e4f6f1;font-weight:600;white-space:normal}
+.mz-qf-stock-old{color:#ffe1a0}
+.mz-qf-stock-pending{color:#d7e5e8}
+.mz-qf-stock-fresh{color:#d2f3de}
+@media(max-width:620px){
+ .mz-qf-stock-updated{padding:9px 11px;font-size:11px}
+ .mz-qf-stock-updated-rows{display:grid;grid-template-columns:1fr;gap:3px}
+ .mz-qf-stock-updated-title{font-size:11px}
+}
