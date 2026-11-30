@@ -78,6 +78,21 @@ def discover(previous):
         if previous.get("urls"):
             print("Collar category discovery unavailable; using older URL catalog", file=sys.stderr)
             return previous, False
+        # Brug kun tidligere registrerede produkt-URL'er som reservekandidater.
+        # Der indlæses stadig produktets LIVE dimensioner og lager; en seed-liste
+        # bruges aldrig som bevis på aktuel pasform eller lagerstatus.
+        seed = load_json(FIT_OUTPUT)
+        candidates = sorted({
+            u for row in seed.get("products", []) if isinstance(row, dict)
+            if (u := valid_url(row.get("url"))) and is_product(u)
+        })
+        if candidates:
+            print(f"Collar categories unavailable; rechecking {len(candidates)} known product URLs", file=sys.stderr)
+            return {
+                "schema": "mz-collar-url-catalog-v1", "roots": CATEGORY_URLS,
+                "urls": candidates, "discoveredAt": None, "listings": len(seen),
+                "discoveryComplete": False, "discoveryErrors": len(errors),
+            }, False
         raise RuntimeError("No collar products discovered; refusing empty output")
     if not complete and previous.get("urls"):
         urls.update(u for u in previous["urls"] if valid_url(u) and is_product(u))
