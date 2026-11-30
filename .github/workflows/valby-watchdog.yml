@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: "8,28,48 * * * *"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["MiniZoo Valby - lager hver time"]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -38,7 +41,8 @@ jobs:
         run: python3 raceopslag/valby_watchdog.py
 
       - name: Start hovedscanner ved gammel eller manglende lagerfil
-        if: steps.freshness.outputs.trigger == 'true'
+        # Ved afslutning af en scanner må vi ikke starte den igen i en løkke.
+        if: steps.freshness.outputs.trigger == 'true' && github.event_name != 'workflow_run'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
