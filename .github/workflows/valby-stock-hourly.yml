@@ -13,6 +13,11 @@ on:
       timezone: "Europe/Copenhagen"
     - cron: "37 10-14 * * 0,6"
       timezone: "Europe/Copenhagen"
+    # Sidste reserve efter kl. xx:37, kun hvis lageret stadig mangler ny scanning.
+    - cron: "53 10-17 * * 1-5"
+      timezone: "Europe/Copenhagen"
+    - cron: "53 10-14 * * 0,6"
+      timezone: "Europe/Copenhagen"
   workflow_dispatch:
   push:
     branches: [main]
@@ -101,7 +106,7 @@ jobs:
                   data = json.loads(file.read_text(encoding="utf-8"))
                   last = datetime.fromisoformat(data["scannedAt"].replace("Z", "+00:00"))
                   age_seconds = (datetime.now(timezone.utc)-last).total_seconds()
-                  if 0 <= age_seconds < 30 * 60:
+                  if 0 <= age_seconds < 38 * 60:
                       allowed = False
                       reason = f"Lagerstatus er allerede opdateret for {age_seconds/60:.0f} minutter siden"
               except (OSError, KeyError, ValueError, TypeError):
