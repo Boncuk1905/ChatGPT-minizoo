@@ -214,6 +214,78 @@ def parse_fit_range(dimensions, part):
     return None
 
 
+
+def parse_public_price(value):
+    """Parse Danish public sale price (not wholesale, never guessed)."""
+    if value is None or isinstance(value, bool):
+        return None
+    raw = re.sub(r"\s+", "", str(value).strip().replace("\u00a0", ""))
+    raw = re.sub(r"(?i)(?:DKK|kr\.?)", "", raw)
+    if not re.fullmatch(r"\d{1,6}(?:[.,]\d{1,3})*", raw):
+        return None
+    if "," in raw:
+        numeric = raw.replace(".", "").replace(",", ".")
+    elif raw.count(".") == 1 and len(raw.split(".")[-1]) in (1, 2):
+        numeric = raw
+    else:
+        numeric = raw.replace(".", "")
+    try:
+        price = float(numeric)
+    except ValueError:
+        return None
+    return round(price, 2) if 0 < price <= 100000 else None
+
+
+def public_product_price(soup):
+    """Read the specific product's visible DKK price or structured offer."""
+    # The current MiniZoo product template shows its sale price as "DKK 75,50"
+    # in a heading. This is preferred to generic metadata/other-product prices.
+    for el in soup.select("h3, h2"):
+        label = text(el.get_text(" ", strip=True))
+        if re.fullmatch(r"(?:DKK\s*\d[\d.,\s]*|\d[\d.,\s]*\s*(?:kr\.?|DKK))", label, flags=re.I):
+            value = parse_public_price(label)
+            if value is not None:
+                return value
+    for selector in ('meta[property="product:price:amount"]',
+                     'meta[property="og:price:amount"]',
+                     'meta[itemprop="price"]'):
+        tag = soup.select_one(selector)
+        if tag:
+            value = parse_public_price(tag.get("content"))
+            if value is not None:
+                return value
+    for tag in soup.select('script[type="application/ld+json"]'):
+        try:
+            root = json.loads(tag.string or tag.get_text())
+        except (ValueError, TypeError):
+            continue
+        def nodes(value):
+            if isinstance(value, list):
+                for part in value:
+                    yield from nodes(part)
+            elif isinstance(value, dict):
+                if "@graph" in value:
+                    yield from nodes(value["@graph"])
+                yield value
+        for item in nodes(root):
+            kinds = item.get("@type", [])
+            if isinstance(kinds, str):
+                kinds = [kinds]
+            if not any(str(k).lower().endswith("product") for k in kinds):
+                continue
+            offers = item.get("offers", [])
+            if isinstance(offers, dict):
+                offers = [offers]
+            for offer in offers if isinstance(offers, list) else []:
+                if not isinstance(offer, dict):
+                    continue
+                if offer.get("priceCurrency", "DKK").upper() != "DKK":
+                    continue
+                value = parse_public_price(offer.get("price"))
+                if value is not None:
+                    return value
+    return None
+
 def product_check(url):
     try:
         soup = get_soup(url)
@@ -234,6 +306,12 @@ def product_check(url):
         if stock is None:
             return ("unknownStock", url, None)
         record = {"title": title[:200], "url": url, "size": size, "stock": stock}
+        color = value_for(soup, ["Farve", "Farver"])
+        if color and len(color) <= 70:
+            record["color"] = color
+        price = public_product_price(soup)
+        if price is not None:
+            record["price"] = price
         dims = value_for(soup, ["Dimensioner"])
         neck = parse_fit_range(dims, "Hals")
         chest = parse_fit_range(dims, "Bryst")
@@ -334,7 +412,7 @@ def main():
     # suggestions from documented product-specific chest/neck fitting.
     fit_records = []
     for row in checked.values():
-        fit = {k: row[k] for k in ("title", "url", "size", "neckRange", "chestRange") if k in row}
+        fit = {k: row[k] for k in ("title", "url", "size", "neckRange", "chestRange", "color", "price") if k in row}
         fit_records.append(fit)
     fit_records.sort(key=lambda x: (x["size"], x["title"].lower()))
     fit_catalog = {
