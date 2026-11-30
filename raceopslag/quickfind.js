@@ -32,6 +32,71 @@ views.forEach(([mode,icon,title,sub])=>{
  nav.appendChild(button);buttons.set(mode,button);
 });
 landing.appendChild(nav);main.insertBefore(landing,main.firstChild);
+
+/* Vis seneste FAKTISKE lagerscanning øverst i butiksversionen.
+ * Kundeversionen har ikke lagerpanelet og henter derfor ingen lagerdata. */
+if(d.getElementById('mz-stock-panel')){
+ const hero=d.querySelector('header.hero .wrap');
+ const line=make('div','mz-qf-stock-updated');
+ line.id='mz-qf-stock-updated';
+ line.setAttribute('role','status');
+ line.setAttribute('aria-live','polite');
+ line.appendChild(make('div','mz-qf-stock-updated-title','📦 Valby-lager · sidst kontrolleret'));
+ const rows=make('div','mz-qf-stock-updated-rows');
+ const jacketRow=make('span','mz-qf-stock-updated-row','Jakker: Henter dato …');
+ const collarRow=make('span','mz-qf-stock-updated-row','Halsbånd: Henter dato …');
+ rows.appendChild(jacketRow);rows.appendChild(collarRow);
+ line.appendChild(rows);
+ if(hero){
+  const oldDate=hero.querySelector('.date');
+  hero.insertBefore(line,oldDate||null);
+ }else main.insertBefore(line,landing);
+ const sources=[
+  {kind:'Jakker',url:'https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/valby-hourly-stock.json',schema:'mz-valby-race-stock-v1',row:jacketRow},
+  {kind:'Halsbånd',url:'https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/valby-collar-stock.json',schema:'mz-valby-collar-stock-v1',row:collarRow}
+ ];
+ let lastChecked=0,request=null;
+ const formatDate=value=>{
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime())||date.getTime()>Date.now()+5*60000)return null;
+  const opts={timeZone:'Europe/Copenhagen'};
+  const day=date.toLocaleDateString('da-DK',{...opts,day:'2-digit',month:'2-digit',year:'numeric'});
+  const hour=date.toLocaleTimeString('da-DK',{...opts,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(':','.');
+  return {date,formatted:day+' kl. '+hour};
+ };
+ async function checkSource(s){
+  try{
+   const response=await fetch(s.url+'?v='+Date.now(),{cache:'no-store'});
+   if(response.status===404){s.row.textContent=s.kind+': Endnu ingen scanning';s.row.className='mz-qf-stock-updated-row mz-qf-stock-pending';return}
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const payload=await response.json();
+   if(payload?.schema!==s.schema)throw Error('Uventet lagerformat');
+   const value=formatDate(payload.scannedAt);
+   if(!value)throw Error('Ugyldig lagertid');
+   const age=Date.now()-value.date.getTime();
+   const old=age>3*3600000||payload.complete!==true;
+   const state=payload.complete!==true?' · Delvis scanning':old?' · Forældet':' · Opdateret';
+   s.row.textContent=s.kind+': '+value.formatted+state;
+   s.row.className='mz-qf-stock-updated-row '+(old?'mz-qf-stock-old':'mz-qf-stock-fresh');
+  }catch{
+   s.row.textContent=s.kind+': Lagerdato kunne ikke hentes';
+   s.row.className='mz-qf-stock-updated-row mz-qf-stock-pending';
+  }
+ }
+ function updateTimes(force=false){
+  if(request)return request;
+  if(!force&&Date.now()-lastChecked<60000)return Promise.resolve();
+  lastChecked=Date.now();
+  request=Promise.all(sources.map(checkSource)).finally(()=>{request=null});
+  return request;
+ }
+ updateTimes();
+ d.addEventListener('visibilitychange',()=>{if(!d.hidden)updateTimes()});
+ window.addEventListener('focus',()=>updateTimes());
+ // Modus-skift genkontrollerer efter mindst ét minut uden nye ønsker fra brugeren.
+ nav.addEventListener('click',()=>updateTimes());
+}
+
 // Reusable race search
 const raceSearch=d.querySelector('section.searchbox');
 raceSearch.id='mz-race-search-ui';
