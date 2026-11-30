@@ -192,15 +192,25 @@
   // is the primary view, its detailed manufacturer table is available below.
   form.addEventListener('submit',()=>{queueMicrotask(()=>render(type))});
  }
+ let mzShopRefreshing=false,mzShopLastRefresh=0;
+ async function mzShopRefresh(force=false){
+  if(mzShopRefreshing||(!force&&Date.now()-mzShopLastRefresh<4*60*1000))return;
+  mzShopRefreshing=true;mzShopLastRefresh=Date.now();
+  try{
+   await Promise.all(['jacket','collar'].map(type=>loadType(type).catch(()=>{
+    const status=$(type==='jacket'?'mz-store-jacket-status':'mz-store-collar-status');
+    if(status)status.textContent='Automatisk opdatering kunne ikke hentes. Viser senest kendte data.';
+   })));
+  }finally{mzShopRefreshing=false}
+ }
  function start(){
   insertTools('jacket',$('mz-measure-form'),$('mz-measure-results'));
   insertTools('collar',$('mz-collar-form'),$('mz-collar-results'));
-  for(const type of ['jacket','collar']){
-   loadType(type).catch(()=>{
-    const status=$(type==='jacket'?'mz-store-jacket-status':'mz-store-collar-status');
-    if(status)status.textContent='Produktlisten kunne ikke hentes. Den oprindelige søgning kan stadig bruges.';
-   });
-  }
+  mzShopRefresh(true);
+  // Hent friske priser, farver og Valby-antal også ved åbne faner.
+  window.setInterval(()=>{if(!document.hidden)mzShopRefresh()},5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)mzShopRefresh()});
+  window.addEventListener('focus',()=>mzShopRefresh());
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
  else start();
