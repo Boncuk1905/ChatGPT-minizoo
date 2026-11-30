@@ -1,0 +1,23 @@
+/* MiniZoo varefinder: varer & priser før producentens tekniske tabel */
+.mz-shop-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 9px;align-items:end}
+.mz-shop-controls label{font-size:12px;color:#345d66;font-weight:800;display:grid;gap:6px;min-width:0}
+.mz-shop-controls input[type=search],.mz-shop-controls select{width:100%;min-width:0;border:1px solid #bdd8d8;border-radius:10px;background:white;color:#243f49;padding:11px;font-size:15px;min-height:44px}
+.mz-shop-controls .mz-shop-check{grid-column:span 2;display:flex;align-items:center;gap:8px;font-size:13px}
+.mz-shop-controls .mz-shop-check input{width:20px;height:20px;accent-color:#07817a}
+.mz-shop-data,.mz-shop-hint{font-size:11px;line-height:1.55;color:#627a83;margin:9px 0}
+.mz-shop-result-title{font-size:19px;color:#195a63;margin:15px 0 10px;line-height:1.35}
+.mz-shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:9px;margin:10px 0}
+.mz-shop-card{border:1px solid #d6e5e3;border-radius:11px;padding:12px;display:grid;gap:5px;text-decoration:none;background:#fff;color:#5a727b;font-size:12px;line-height:1.5}
+.mz-shop-card strong{font-size:14px;color:#09635d;line-height:1.35}
+.mz-shop-card .mz-shop-price{font-size:16px;font-weight:850;color:#243f4b}
+.mz-shop-card .mz-shop-fit{font-size:11px;color:#6b7b85}
+.mz-shop-card .mz-shop-stock{font-size:12px;font-weight:800;color:#08765c}
+.mz-shop-more{border:1px solid #d9e8e4;border-radius:10px;background:#f9fcfb;margin:12px 0}
+.mz-shop-more>summary{padding:12px;color:#14635f;cursor:pointer;font-size:13px;font-weight:800}
+.mz-shop-more>.mz-shop-grid,.mz-shop-more #mz-store-guide-body{padding:6px 12px 13px}
+.mz-shop-guide{margin-top:17px}
+.mz-shop-guide .mz-measure-table{width:100%}
+body[data-shop-jacket="ready"] #mz-measure-results,
+body[data-shop-collar="ready"] #mz-collar-results{display:none!important}
+#mz-panel-jacket>.mz-measure-warning:first-child,#mz-panel-collar>.mz-collar-help:first-child{display:none}
+@media(max-width:620px){.mz-shop-controls{gap:8px}.mz-shop-controls input[type=search],.mz-shop-controls select{font-size:13px}.mz-shop-result-title{font-size:17px}.mz-shop-card strong{font-size:13px}}
