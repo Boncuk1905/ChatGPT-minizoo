@@ -127,11 +127,49 @@ jobs:
       - name: Scan MiniZoo Hundetøj og Valby-lager
         if: steps.opening_hours.outputs.allowed == 'true'
         run: python raceopslag/valby_hourly_scanner.py
+
+      # Jakker gemmes INDEN halsbåndsscanningen, så en langsom/fejlende
+      # halsbåndskategori aldrig kan forhindre friske jakke-lagertal.
+      - name: Gem jakker straks efter vellykket scanning
+        if: steps.opening_hours.outputs.allowed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json; do
+            test -s "$file" || { echo "::error::Jakke-data mangler: $file"; exit 1; }
+            python -m json.tool "$file" >/dev/null
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json
+          if git diff --cached --quiet; then
+            echo "Jakke-lagerfilen er allerede opdateret."
+          else
+            git commit -m "Valby jakker: opdateret lager efter selvstændig scanning [skip ci]"
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main:refs/remotes/origin/main
+              if ! git rebase origin/main; then
+                git rebase --abort || true
+                echo "::error::Jakke-data kunne ikke flettes sikkert; ingen filer overskrives."
+                exit 1
+              fi
+              if git push origin HEAD:main; then
+                echo "Jakke-lager gemt på GitHub."
+                break
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::Jakke-lager kunne ikke gemmes efter fem forsøg."
+                exit 1
+              fi
+              sleep $((attempt * 3))
+            done
+          fi
+
       - name: Scan Hundehalsbånd og Hvalpehalsbånd
         id: collar_scan
         if: steps.opening_hours.outputs.allowed == 'true'
         continue-on-error: true
-        run: python raceopslag/collar_scanner.py
+        run: timeout 600s python -u raceopslag/collar_scanner.py
       - name: Kontrollér lagerfiler
         if: steps.opening_hours.outputs.allowed == 'true'
         shell: bash
