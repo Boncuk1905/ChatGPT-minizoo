@@ -21,3 +21,10 @@ body[data-shop-jacket="ready"] #mz-measure-results,
 body[data-shop-collar="ready"] #mz-collar-results{display:none!important}
 #mz-panel-jacket>.mz-measure-warning:first-child,#mz-panel-collar>.mz-collar-help:first-child{display:none}
 @media(max-width:620px){.mz-shop-controls{gap:8px}.mz-shop-controls input[type=search],.mz-shop-controls select{font-size:13px}.mz-shop-result-title{font-size:17px}.mz-shop-card strong{font-size:13px}}
+
+/* Skjul dublerede legacy-kontroller når den nye varefinder er klar. */
+body[data-shop-collar="ready"] #mz-panel-collar>.mz-collar-tools,
+body[data-shop-collar="ready"] #mz-collar-state,
+body[data-shop-jacket="ready"] #mz-fit-state{display:none!important}
+#mz-panel-jacket>p.mz-measure-warning{display:none!important}
+#mz-panel-collar>p.mz-collar-help:nth-child(3){display:none!important}
