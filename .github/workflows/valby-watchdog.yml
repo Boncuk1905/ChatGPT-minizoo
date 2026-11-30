@@ -1,0 +1,92 @@
+name: MiniZoo Valby - reservekontrol og alarm
+
+on:
+  # Uafhængig reserveplan i UTC, forskudt fra hovedscannerens xx:17/37/53.
+  # Kører kun en lille statustest; scanner ikke når begge filer er friske.
+  schedule:
+    - cron: "8,28,48 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/valby-watchdog.yml'
+      - 'raceopslag/valby_watchdog.py'
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: minizoo-valby-independent-watchdog
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Kontroller timer og genstart manglende Valby-scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Hent den seneste main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Kontroller begge lagerfilers alder og dansk åbningstid
+        id: freshness
+        run: python3 raceopslag/valby_watchdog.py
+
+      - name: Start hovedscanner ved gammel eller manglende lagerfil
+        if: steps.freshness.outputs.trigger == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Brug GitHub Actions REST API til at forhindre dobbelt scanning,
+          # også hvis hovedscanningen endnu ikke har fået gemt lagerfilen.
+          active=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/valby-stock-hourly.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="requested" or .status=="pending")] | length')
+          if [ "$active" -gt 0 ]; then
+            echo "Der kører/venter allerede $active hovedscanning(er)."
+            exit 0
+          fi
+          echo "Begge filer er ikke friske. Starter hovedscanner via workflow_dispatch."
+          gh workflow run valby-stock-hourly.yml --ref main
+          echo "Automatisk reservekørsel startet."
+
+      - name: Opret én Github-alarm ved vedvarende manglende opdatering
+        if: steps.freshness.outputs.alert == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Valby-lager: automatisk scanning er forsinket"
+          exists=$(gh issue list --state open --json number,title --jq \
+            '.[] | select(.title == "Valby-lager: automatisk scanning er forsinket") | .number' | head -n 1)
+          if [ -z "$exists" ]; then
+            gh issue create \
+              --title "$title" \
+              --assignee "$GITHUB_REPOSITORY_OWNER" \
+              --body "Begge lagerfiler skal opdateres cirka hver time i butikkens åbningstid, men mindst én fil er mere end 130 minutter gammel eller ugyldig. Reservekontrollen har forsøgt at starte en ny scanning. Se Actions > MiniZoo Valby - lager hver time. Denne sag lukkes automatisk, når begge filer igen er friske."
+            echo "::warning title=Valby-lager ikke opdateret::Alarm oprettet og tildelt repositoryejeren."
+          fi
+
+      - name: Luk alarm automatisk når begge lagerfiler er friske
+        if: steps.freshness.outputs.recovered == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          open_issues=$(gh issue list --state open --json number,title --jq \
+            '.[] | select(.title == "Valby-lager: automatisk scanning er forsinket") | .number')
+          while read -r issue; do
+            [ -n "$issue" ] || continue
+            gh issue close "$issue" --comment "Begge lagerfiler er igen opdateret. Automatisk kontrol genoptaget."
+          done <<< "$open_issues"
