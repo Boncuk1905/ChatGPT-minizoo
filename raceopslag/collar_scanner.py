@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from valby_hourly_scanner import BASE, WORKERS, get_soup, is_product, now_iso, date_age, text, valid_url, value_for, stock_from, load_json, save_json
+from valby_hourly_scanner import BASE, WORKERS, get_soup, is_product, now_iso, date_age, text, valid_url, value_for, stock_from, load_json, save_json, public_product_price
 
 HERE = Path(__file__).resolve().parent
 CATEGORY_PATHS = (
@@ -168,6 +168,12 @@ def scan_product(url):
                 break
         stock = stock_from(soup)
         row = {"title": title[:200], "url": url}
+        color = value_for(soup, ["Farve", "Farver"])
+        if color and len(color) <= 70:
+            row["color"] = color
+        price = public_product_price(soup)
+        if price is not None:
+            row["price"] = price
         if neck:
             row["neckRange"] = neck
             row["rangeSource"] = origin
@@ -213,7 +219,7 @@ def main():
     if not documented:
         raise RuntimeError("No collar adjustment intervals could be verified; retaining previous files")
     documented.sort(key=lambda r: (r["neckRange"][0], r["neckRange"][1], r["title"].lower()))
-    fit_records = [{k: row[k] for k in ("title", "url", "neckRange", "rangeSource") if k in row}
+    fit_records = [{k: row[k] for k in ("title", "url", "neckRange", "rangeSource", "color", "price") if k in row}
                    for row in documented]
     positives = [{k: row[k] for k in ("url", "stock") if k in row} for row in documented if row.get("stock", 0) > 0]
     complete = discovered_ok and failed == 0 and stock_unknown == 0
