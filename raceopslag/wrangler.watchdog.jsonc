@@ -1,0 +1,11 @@
+{
+  "name": "minizoo-valby-watchdog",
+  "main": "cloudflare-stock-watchdog.js",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+  "triggers": {
+    "crons": [
+      "2,17,32,47 * * * *"
+    ]
+  }
+}
