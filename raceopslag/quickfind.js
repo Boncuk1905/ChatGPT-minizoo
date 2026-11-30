@@ -91,6 +91,9 @@ if(d.getElementById('mz-stock-panel')){
   return request;
  }
  updateTimes();
+ // Opdater også status mens butikssiden forbliver åben i Safari/Chrome.
+ // Skjulte faner bør ikke sende unødvendige anmodninger.
+ window.setInterval(()=>{if(!d.hidden)updateTimes()},5*60*1000);
  d.addEventListener('visibilitychange',()=>{if(!d.hidden)updateTimes()});
  window.addEventListener('focus',()=>updateTimes());
  // Modus-skift genkontrollerer efter mindst ét minut uden nye ønsker fra brugeren.
