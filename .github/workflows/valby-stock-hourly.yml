@@ -1,23 +1,7 @@
 name: MiniZoo Valby - lager hver time
-
 on:
   schedule:
-    # Hovedscan hver time kl. xx:17 i dansk lokal tid (sommertid håndteres af GitHub).
-    - cron: "17 10-18 * * 1-5"
-      timezone: "Europe/Copenhagen"
-    - cron: "17 10-15 * * 0,6"
-      timezone: "Europe/Copenhagen"
-    # Reserveforsøg kl. xx:37, hvis hovedscanningen blev droppet.
-    # Ingen reserve efter sidste ønskede scan kl. 18:17 / 15:17.
-    - cron: "37 10-17 * * 1-5"
-      timezone: "Europe/Copenhagen"
-    - cron: "37 10-14 * * 0,6"
-      timezone: "Europe/Copenhagen"
-    # Sidste reserve efter kl. xx:37, kun hvis lageret stadig mangler ny scanning.
-    - cron: "53 10-17 * * 1-5"
-      timezone: "Europe/Copenhagen"
-    - cron: "53 10-14 * * 0,6"
-      timezone: "Europe/Copenhagen"
+    - cron: "2,17,32,47 8-18 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -25,27 +9,64 @@ on:
       - '.github/workflows/valby-stock-hourly.yml'
       - 'raceopslag/valby_hourly_scanner.py'
       - 'raceopslag/collar_scanner.py'
-
 permissions:
   contents: write
-
-concurrency:
-  group: minizoo-valby-stock-hourly
-  cancel-in-progress: false
-
 jobs:
   scan:
-    name: Kontroller offentligt Valby-lager
+    name: Valby - ${{ matrix.kind }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: jackets
+            script: valby_hourly_scanner.py
+            stock: valby-hourly-stock.json
+            files: valby-hourly-stock.json valby-product-catalog.json valby-product-fit.json
+          - kind: collars
+            script: collar_scanner.py
+            stock: valby-collar-stock.json
+            files: valby-collar-stock.json collar-products.json collar-url-catalog.json
+    concurrency:
+      group: valby-stock-${{ matrix.kind }}
+      cancel-in-progress: false
+    env:
+      STOCK: ${{ matrix.stock }}
+      FILES: ${{ matrix.files }}
+      SCRIPT: ${{ matrix.script }}
     steps:
-      - name: Hent repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: true
           ref: main
           fetch-depth: 0
+      - name: Check local time and category freshness
+        id: gate
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from datetime import datetime, timezone, timedelta
+          from zoneinfo import ZoneInfo
+          now = datetime.now(ZoneInfo("Europe/Copenhagen"))
+          close = 19 if now.weekday() < 5 else 16
+          first = now.replace(hour=10, minute=17, second=0, microsecond=0)
+          slot = now.replace(minute=17, second=0, microsecond=0)
+          if now < slot:
+              slot -= timedelta(hours=1)
+          try:
+              d = json.loads((Path("raceopslag") / os.environ["STOCK"]).read_text())
+              last = datetime.fromisoformat(d["scannedAt"].replace("Z","+00:00"))
+              fresh = d.get("complete") is True and slot <= last <= now
+          except (OSError, ValueError, KeyError, TypeError):
+              fresh = False
+          allowed = first <= now < now.replace(hour=close, minute=0, second=0, microsecond=0) and (not fresh or os.environ["GITHUB_EVENT_NAME"] == "push")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"allowed={str(allowed).lower()}\n")
+          print(f"{now}: scan={allowed}, fresh={fresh}, slot={slot}")
+          PY
       - name: Kontroller halsbåndsparser uden netværksadgang
+        if: matrix.kind == 'collars' && steps.gate.outputs.allowed == 'true'
         shell: bash
         run: |
           python3 - <<'PY'
@@ -79,185 +100,71 @@ jobs:
               assert got == expected, f"Unexpected parsing for {sample!r}: {got!r} != {expected!r}"
           print(f"OK: {len(examples)} halsbåndsmønstre og Python-syntaks testet")
           PY
-      - name: Kontrollér dansk scanningstid
-        id: opening_hours
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-          from zoneinfo import ZoneInfo
-
-          now = datetime.now(ZoneInfo("Europe/Copenhagen"))
-          is_weekday = now.weekday() < 5
-          closes = 18 if is_weekday else 15
-          # Sidste scan må starte indtil 29 minutter efter kl. 18/15.
-          within_hours = (10 <= now.hour <= closes) and (now.hour < closes or now.minute <= 29)
-          allowed = within_hours
-          reason = "Inden for scanningstiden"
-
-          # Uanset om kørslen kommer fra hovedplanen eller reservekontrollen,
-          # må der ikke køres dobbelt efter en frisk kontrol. Begge lagerfiler
-          # skal være friske; kun den ene må ikke blokere den anden.
-          if allowed and os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
-              filenames = ("raceopslag/valby-hourly-stock.json",
-                           "raceopslag/valby-collar-stock.json")
-              ages = []
-              for filename in filenames:
-                  try:
-                      data = json.loads(Path(filename).read_text(encoding="utf-8"))
-                      last = datetime.fromisoformat(data["scannedAt"].replace("Z", "+00:00"))
-                      age = (datetime.now(timezone.utc) - last).total_seconds()
-                      ages.append(age if data.get("complete") is True and age >= 0 else float("inf"))
-                  except (OSError, KeyError, ValueError, TypeError):
-                      ages.append(float("inf"))
-              if all(age < 50 * 60 for age in ages):
-                  allowed = False
-                  reason = ("Begge lagerfiler er allerede opdateret "
-                            f"({max(ages)/60:.0f} minutter siden)")
-
-          if not within_hours:
-              reason = "Uden for Valbys ønskede tidsrum"
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("allowed=" + ("true" if allowed else "false") + "\n")
-          print(f"Dansk tid: {now:%A %d-%m-%Y kl. %H:%M}, scan: {allowed}. {reason}")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"### Valby-lager: {'Scanner' if allowed else 'Ingen ny scanning'}\n")
-              summary.write(f"Dansk tid {now:%d-%m-%Y %H:%M}: {reason}\n")
-          PY
-      - name: Installer Python
-        if: steps.opening_hours.outputs.allowed == 'true'
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.allowed == 'true'
         with:
           python-version: "3.12"
-      - name: Installer HTML-parser
-        if: steps.opening_hours.outputs.allowed == 'true'
+      - name: Install dependencies
+        if: steps.gate.outputs.allowed == 'true'
         run: python -m pip install --disable-pip-version-check requests==2.32.5 beautifulsoup4==4.14.2
-      - name: Scan MiniZoo Hundetøj og Valby-lager
-        if: steps.opening_hours.outputs.allowed == 'true'
-        run: python raceopslag/valby_hourly_scanner.py
-
-      # Jakker gemmes INDEN halsbåndsscanningen, så en langsom/fejlende
-      # halsbåndskategori aldrig kan forhindre friske jakke-lagertal.
-      - name: Gem jakker straks efter vellykket scanning
-        if: steps.opening_hours.outputs.allowed == 'true'
-        shell: bash
+      - name: Scan and validate fresh complete result
+        if: steps.gate.outputs.allowed == 'true'
         run: |
           set -euo pipefail
-          for file in raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json; do
-            test -s "$file" || { echo "::error::Jakke-data mangler: $file"; exit 1; }
-            python -m json.tool "$file" >/dev/null
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json
-          if git diff --cached --quiet; then
-            echo "Jakke-lagerfilen er allerede opdateret."
-          else
-            git commit -m "Valby jakker: opdateret lager efter selvstændig scanning [skip ci]"
-            for attempt in 1 2 3 4 5; do
-              git fetch origin main:refs/remotes/origin/main
-              if ! git rebase origin/main; then
-                git rebase --abort || true
-                echo "::error::Jakke-data kunne ikke flettes sikkert; ingen filer overskrives."
-                exit 1
-              fi
-              if git push origin HEAD:main; then
-                echo "Jakke-lager gemt på GitHub."
-                break
-              fi
-              if [ "$attempt" -eq 5 ]; then
-                echo "::error::Jakke-lager kunne ikke gemmes efter fem forsøg."
-                exit 1
-              fi
-              sleep $((attempt * 3))
-            done
-          fi
-
-      - name: Scan Hundehalsbånd og Hvalpehalsbånd
-        id: collar_scan
-        if: steps.opening_hours.outputs.allowed == 'true'
-        continue-on-error: true
-        run: timeout 600s python -u raceopslag/collar_scanner.py
-      - name: Kontrollér lagerfiler
-        if: steps.opening_hours.outputs.allowed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Kontrollerer lager- og produktmålsfiler efter scanningen..."
-          for file in raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json; do
-            if [ ! -s "$file" ]; then
-              echo "::error title=Mangler lagerfil::$file blev ikke oprettet eller er tom"
-              exit 1
-            fi
-            ls -lh "$file"
-          done
-          python -m json.tool raceopslag/valby-hourly-stock.json >/dev/null
-          python -m json.tool raceopslag/valby-product-catalog.json >/dev/null
-          python -m json.tool raceopslag/valby-product-fit.json >/dev/null
-          if [ -s raceopslag/collar-products.json ] && [ -s raceopslag/valby-collar-stock.json ]; then
-            python -m json.tool raceopslag/collar-products.json >/dev/null
-            python -m json.tool raceopslag/valby-collar-stock.json >/dev/null
-          else
-            echo "::warning title=Halsbåndsdata mangler::Dækkenlager fortsætter, men halsbåndslisten skal scannes ved næste kørsel."
-          fi
-
-      - name: Gem lagerudtræk
-        if: steps.opening_hours.outputs.allowed == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+          export STARTED="$(date -u +%s)"
+          timeout 1800s python -u "raceopslag/$SCRIPT"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from datetime import datetime, timezone
+          for name in os.environ["FILES"].split():
+              json.loads((Path("raceopslag") / name).read_text())
+          d = json.loads((Path("raceopslag") / os.environ["STOCK"]).read_text())
+          t = datetime.fromisoformat(d["scannedAt"].replace("Z","+00:00")).timestamp()
+          assert d.get("complete") is True, "Incomplete scan; previous published snapshot retained"
+          assert int(os.environ["STARTED"]) <= t <= datetime.now(timezone.utc).timestamp()+5, "Stale or invalid scan timestamp"
+          PY
+      - name: Publish category only
+        if: steps.gate.outputs.allowed == 'true'
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          echo "Lokal git-status før gemning:"
-          git status --short
-          git add --force raceopslag/valby-hourly-stock.json raceopslag/valby-product-catalog.json raceopslag/valby-product-fit.json
-          if [ -s raceopslag/collar-products.json ] && [ -s raceopslag/valby-collar-stock.json ]; then
-            git add --force raceopslag/collar-products.json raceopslag/valby-collar-stock.json
-            if [ -s raceopslag/collar-url-catalog.json ]; then
-              git add --force raceopslag/collar-url-catalog.json
-            fi
-          fi
-
-          if git diff --cached --quiet; then
-            echo "Ingen lagerændringer at gemme."
-            exit 0
-          fi
-
-          git commit -m "Valby lagerstatus: automatisk timekontrol [skip ci]"
+          for file in $FILES; do git add -f "raceopslag/$file"; done
+          git commit -m "Valby $STOCK: validated scan [skip ci]"
           for attempt in 1 2 3 4 5; do
-            echo "Henter seneste main og gemmer lagerudtræk (forsøg $attempt/5)..."
-            git fetch origin main:refs/remotes/origin/main
-            if ! git rebase origin/main; then
-              git rebase --abort || true
-              echo "::error title=Git-konflikt::Kunne ikke automatisk flette lageropdateringen; ingen filer overskrives."
-              exit 1
-            fi
-            if git push origin HEAD:main; then
-              echo "Lagerfil gemt og offentliggjort på GitHub."
-              exit 0
-            fi
-            echo "::warning title=Push fejlede::Forsøger igen med seneste ændringer."
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then exit 0; fi
             sleep $((attempt * 3))
           done
-          echo "::error title=GitHub skriverettighed mangler?::Kunne ikke gemme til main. Kontrollér Settings > Actions > General > Workflow permissions > Read and write permissions, og eventuel branch protection."
           exit 1
-
-      - name: Gem scanneresultat som backup ved fejl
-        if: ${{ always() && steps.opening_hours.outputs.allowed == 'true' }}
-        uses: actions/upload-artifact@v4
+      - name: Verify published snapshot
+        if: steps.gate.outputs.allowed == 'true'
+        run: |
+          python - <<'PY'
+          import json, os, time, requests
+          from pathlib import Path
+          name = os.environ["STOCK"]
+          expected = json.loads((Path("raceopslag") / name).read_text())
+          url = "https://raw.githubusercontent.com/Boncuk1905/ChatGPT-minizoo/main/raceopslag/" + name
+          for attempt in range(12):
+              try:
+                  r = requests.get(url, params={"verify": time.time_ns()}, timeout=15)
+                  r.raise_for_status()
+                  d = r.json()
+                  if d.get("complete") is True and d.get("scannedAt") == expected["scannedAt"]:
+                      print("Public snapshot verified")
+                      break
+              except (requests.RequestException, ValueError):
+                  pass
+              time.sleep(10)
+          else:
+              raise RuntimeError("Published snapshot not verified")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.allowed == 'true'
         with:
-          name: valby-scanning-${{ github.run_id }}
-          path: |
-            raceopslag/valby-hourly-stock.json
-            raceopslag/valby-product-catalog.json
-            raceopslag/valby-product-fit.json
-            raceopslag/collar-products.json
-            raceopslag/valby-collar-stock.json
-            raceopslag/collar-url-catalog.json
-          if-no-files-found: warn
+          name: valby-${{ matrix.kind }}-${{ github.run_id }}
+          path: raceopslag/${{ matrix.stock }}
           retention-days: 7
