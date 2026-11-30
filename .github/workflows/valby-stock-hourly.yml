@@ -98,19 +98,25 @@ jobs:
           allowed = within_hours
           reason = "Inden for scanningstiden"
 
-          # En backup- eller forsinket tidsstyret kørsel må ikke scanne
-          # igen, hvis en anden kørsel allerede har opdateret lageret.
-          if allowed and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
-              file = Path("raceopslag/valby-hourly-stock.json")
-              try:
-                  data = json.loads(file.read_text(encoding="utf-8"))
-                  last = datetime.fromisoformat(data["scannedAt"].replace("Z", "+00:00"))
-                  age_seconds = (datetime.now(timezone.utc)-last).total_seconds()
-                  if 0 <= age_seconds < 38 * 60:
-                      allowed = False
-                      reason = f"Lagerstatus er allerede opdateret for {age_seconds/60:.0f} minutter siden"
-              except (OSError, KeyError, ValueError, TypeError):
-                  pass
+          # Uanset om kørslen kommer fra hovedplanen eller reservekontrollen,
+          # må der ikke køres dobbelt efter en frisk kontrol. Begge lagerfiler
+          # skal være friske; kun den ene må ikke blokere den anden.
+          if allowed and os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+              filenames = ("raceopslag/valby-hourly-stock.json",
+                           "raceopslag/valby-collar-stock.json")
+              ages = []
+              for filename in filenames:
+                  try:
+                      data = json.loads(Path(filename).read_text(encoding="utf-8"))
+                      last = datetime.fromisoformat(data["scannedAt"].replace("Z", "+00:00"))
+                      age = (datetime.now(timezone.utc) - last).total_seconds()
+                      ages.append(age if data.get("complete") is True and age >= 0 else float("inf"))
+                  except (OSError, KeyError, ValueError, TypeError):
+                      ages.append(float("inf"))
+              if all(age < 50 * 60 for age in ages):
+                  allowed = False
+                  reason = ("Begge lagerfiler er allerede opdateret "
+                            f"({max(ages)/60:.0f} minutter siden)")
 
           if not within_hours:
               reason = "Uden for Valbys ønskede tidsrum"
